@@ -112,7 +112,7 @@ export function Settings() {
 
       <section className="panel stack" style={{ gap: 8 }}>
         <Label>About</Label>
-        <p className="small">H · v0.2 · weights in lb · America/Toronto · weeks run Saturday → Friday.</p>
+        <p className="small">H · v0.2 · weights in kg · America/Toronto · weeks run Saturday → Friday.</p>
         <p className="small muted">Not medical advice. See a physio for pain.</p>
         <Diagnostics />
       </section>

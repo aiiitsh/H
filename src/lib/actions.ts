@@ -1,6 +1,7 @@
 // Every user action. Each one updates local state, writes, and (where it makes sense) offers Undo.
 import { get, newId, patchApp, putRows, putTarget, removeRow, set, uid } from './store'
 import { toast } from './toast'
+import { kgText } from './format'
 import { addDays, hhmm, localDate, minutesBetween, nowIso, fmtDur } from './time'
 import { CARDIO, DAYS, EX, isSecs, nextDay, type Sport } from '../data/program'
 import { progress } from './progression'
@@ -270,6 +271,16 @@ export function markMonthCheckin(d = localDate()) {
   if (!done.includes(d)) patchSettings({ month_checkins: [...done, d].slice(-36) })
 }
 
+/** Thenx skill progress (optional, from the session's skill step): new % and, on a level-up, the new level. */
+export function setSkillProgress(key: string, p: { pct: number; level?: number; level_name?: string }) {
+  const app = get().appState
+  const cur = app?.skills?.[key]
+  if (!app || !cur) return
+  const next = { ...cur, pct: Math.max(0, Math.min(100, p.pct)), ...(p.level ? { level: p.level, level_name: p.level_name || cur.level_name } : {}) }
+  patchApp({ skills: { ...app.skills, [key]: next } })
+  toast(`${cur.name}: ${next.level !== cur.level ? `level ${next.level} · ` : ''}${next.pct}%`, () => patchApp({ skills: { ...(get().appState?.skills ?? {}), [key]: cur } }))
+}
+
 /** Add a French word (French → English). */
 export function addWord(fr: string, en: string) {
   const words = get().appState?.settings.vocab ?? []
@@ -292,8 +303,8 @@ export function markWordsDone(t: { day: string; ids: string[] }) {
 }
 
 /** New Quran revision page for this week. */
-export function setQuranRevision(r: { page: number; surah: number | null; juz: number | null }) {
-  patchSettings({ quran_revision: { ...r, since: localDate() } })
+export function setQuranRevision(r: { page: number; surah: number | null; juz: number | null }, since = localDate()) {
+  patchSettings({ quran_revision: { ...r, since } })
 }
 
 /** This week's revision page read today. */
@@ -361,7 +372,7 @@ export function adjustTarget(key: string, dw: number, dr: number) {
   if (!t) return
   const next: Target = {
     ...t,
-    weight_lb: t.weight_lb == null ? null : Math.max(0, Math.round((t.weight_lb + dw) * 100) / 100),
+    weight_lb: t.weight_lb == null ? null : Math.max(0, Math.round((t.weight_lb + dw) * 1000) / 1000),
     reps: Math.max(1, t.reps + dr),
   }
   putTarget(next)
@@ -455,7 +466,7 @@ export interface FinishSummary {
 function fmtTarget(key: string, w: number | null, r: number) {
   const e = EX[key]
   const unit = isSecs(e) ? ' s' : ''
-  return w != null ? `${w} lb × ${r}` : `${r}${unit}`
+  return w != null ? `${kgText(w)} × ${r}` : `${r}${unit}`
 }
 
 /** Save workouts + workout_sets rows, update targets, advance the rotation. */

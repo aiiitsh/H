@@ -1,6 +1,7 @@
 // Section 7.5: the app decides the next target from what was done and how it felt.
 import { repStep, type Exercise } from '../data/program'
 import type { Feel } from './types'
+import { fromKg, kgStep, stepW } from './format'
 
 export interface ProgressInput {
   weight: number | null
@@ -19,7 +20,6 @@ export interface ProgressResult {
   harder?: boolean
 }
 
-const round = (n: number) => Math.round(n * 100) / 100
 
 export function progress(ex: Exercise, inp: ProgressInput): ProgressResult {
   const { prevFeel } = inp
@@ -33,7 +33,7 @@ export function progress(ex: Exercise, inp: ProgressInput): ProgressResult {
   const { lo, hi, step } = ex
 
   if (ex.maintain) {
-    if (feel === 'hard' && w != null) w = Math.max(step, round(w - step))
+    if (feel === 'hard' && w != null) w = Math.max(fromKg(kgStep(step)), stepW(w, step, -1))
     return { weight: w, reps: hi, feel }
   }
 
@@ -42,14 +42,14 @@ export function progress(ex: Exercise, inp: ProgressInput): ProgressResult {
 
   if (feel === 'easy') {
     if (r + 2 * inc <= hi) r += 2 * inc
-    else if (weighted) { w = round(w! + wStep); r = lo }
+    else if (weighted) { w = stepW(w, wStep, 1); r = lo }
     else return { weight: w, reps: hi, feel, harder: true }
   } else if (feel === 'good') {
     if (r + inc <= hi) r += inc
-    else if (weighted) { w = round(w! + wStep); r = lo }
+    else if (weighted) { w = stepW(w, wStep, 1); r = lo }
     else r = hi
   } else {
-    if (prevFeel === 'hard' && weighted) { w = Math.max(wStep, round(w! - wStep)); r = lo }
+    if (prevFeel === 'hard' && weighted) { w = Math.max(fromKg(kgStep(wStep)), stepW(w, wStep, -1)); r = lo }
     else r = Math.max(r, inp.targetReps) // keep: repeat the target
   }
   return { weight: w, reps: r, feel }

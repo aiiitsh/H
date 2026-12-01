@@ -3,7 +3,7 @@ import { useStore } from '../lib/store'
 import { localDate } from '../lib/time'
 import { todayWords, revisionLabel } from '../lib/vocab'
 import { addWord, deleteWord, markRevisionRead, markWordsDone, setQuranRevision } from '../lib/actions'
-import { SURAHS } from '../data/surahs'
+import { QuranPage, type QuranPageData } from './QuranPage'
 import { Label, Stepper } from './ui'
 
 /** Today's 5 French words, all on one card. */
@@ -29,40 +29,39 @@ export function WordsCard({ onDone }: { onDone?: () => void }) {
   )
 }
 
-/** This week's Quran revision page: read it today, or change the page. */
+/** This week's Quran revision page, shown as a real mushaf page: read it today, or change the page. */
 export function RevisionCard({ onDone }: { onDone?: () => void }) {
   const r = useStore((s) => s.appState?.settings?.quran_revision)
   const read = useStore((s) => s.appState?.settings?.quran_revision_days)?.includes(localDate())
   const [edit, setEdit] = useState(!r)
   const [page, setPage] = useState(r?.page ?? 1)
-  const [surah, setSurah] = useState(r?.surah ?? 1)
-  const [juz, setJuz] = useState(r?.juz ?? 1)
+  // keep the surah and juz in the label in step with the page actually shown
+  const sync = (d: QuranPageData) => {
+    const a = d.ayahs[0]
+    if (r && a && (r.surah !== a.surah.number || r.juz !== a.juz)) setQuranRevision({ page: r.page, surah: a.surah.number, juz: a.juz }, r.since)
+  }
   if (edit) {
     return (
       <div className="stack" style={{ gap: 14 }}>
         <Label>Revision page for this week</Label>
         <Stepper value={`PAGE ${page}`} onMinus={() => setPage(Math.max(1, page - 1))} onPlus={() => setPage(Math.min(604, page + 1))} />
-        <div className="row" style={{ gap: 8 }}>
-          <select className="field grow" value={surah} onChange={(e) => setSurah(Number(e.target.value))} aria-label="Surah">
-            {SURAHS.map(([ar, latin], k) => <option key={k} value={k + 1}>{k + 1}. {latin} · {ar}</option>)}
-          </select>
-          <select className="field" value={juz} onChange={(e) => setJuz(Number(e.target.value))} aria-label="Juz">
-            {Array.from({ length: 30 }, (_, k) => <option key={k} value={k + 1}>Juz {k + 1}</option>)}
-          </select>
+        <input className="field" type="number" inputMode="numeric" min={1} max={604} value={page} aria-label="Page number"
+          onChange={(e) => setPage(Math.max(1, Math.min(604, Number(e.target.value) || 1)))} />
+        <QuranPage page={page} />
+        <div className="grid2">
+          {r && <button className="btn btn-big" onClick={() => { setPage(r.page); setEdit(false) }}>Cancel</button>}
+          <button className="btn btn-big btn-filled" onClick={() => { setQuranRevision({ page, surah: null, juz: null }); setEdit(false) }}>Save page {page}</button>
         </div>
-        <button className="btn btn-big btn-filled" onClick={() => { setQuranRevision({ page, surah, juz }); setEdit(false) }}>Save</button>
       </div>
     )
   }
   return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div className="flash-lesson">
-        <Label>Revise this week</Label>
-        <div className="flash-fr">{r && revisionLabel(r)}</div>
-      </div>
+    <div className="stack" style={{ gap: 12 }}>
+      <Label>Revise this week · {r && revisionLabel(r)}</Label>
+      {r && <QuranPage page={r.page} onLoaded={sync} />}
       {read ? <div className="small muted" style={{ textAlign: 'center' }}>✓ Read today</div>
         : <button className="btn btn-big btn-filled" onClick={() => { markRevisionRead(); onDone?.() }}>Read</button>}
-      <button className="btn" onClick={() => setEdit(true)}>New page for this week</button>
+      <button className="btn" onClick={() => { setPage(r?.page ?? 1); setEdit(true) }}>New page for this week</button>
     </div>
   )
 }

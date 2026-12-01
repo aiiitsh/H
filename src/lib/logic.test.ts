@@ -1,3 +1,4 @@
+import { fromKg as K } from './format'
 import { pickWords, todayWords } from './vocab'
 import { diffSettings, mergeSettings } from './settingsmerge'
 import { amountSummary, daysDone, planReadStatus, quranStreak } from './qurandaily'
@@ -35,15 +36,15 @@ describe('progression (7.5)', () => {
     expect(progress(curl, { weight: 20, reps: 10, targetReps: 10, feel: 'easy', prevFeel: null })).toMatchObject({ weight: 20, reps: 12 })
   })
   it('Easy at the top bumps weight and resets reps', () => {
-    expect(progress(curl, { weight: 20, reps: 12, targetReps: 12, feel: 'easy', prevFeel: null })).toMatchObject({ weight: 25, reps: 10 })
+    expect(progress(curl, { weight: K(10), reps: 12, targetReps: 12, feel: 'easy', prevFeel: null })).toMatchObject({ weight: K(12.5), reps: 10 })
   })
   it('Good adds 1 rep, then bumps weight at the top', () => {
     expect(progress(curl, { weight: 20, reps: 11, targetReps: 11, feel: 'good', prevFeel: null })).toMatchObject({ weight: 20, reps: 12 })
-    expect(progress(curl, { weight: 20, reps: 12, targetReps: 12, feel: 'good', prevFeel: null })).toMatchObject({ weight: 25, reps: 10 })
+    expect(progress(curl, { weight: K(10), reps: 12, targetReps: 12, feel: 'good', prevFeel: null })).toMatchObject({ weight: K(12.5), reps: 10 })
   })
   it('Hard keeps, Hard twice drops weight', () => {
-    expect(progress(curl, { weight: 25, reps: 10, targetReps: 10, feel: 'hard', prevFeel: 'good' })).toMatchObject({ weight: 25, reps: 10 })
-    expect(progress(curl, { weight: 25, reps: 11, targetReps: 11, feel: 'hard', prevFeel: 'hard' })).toMatchObject({ weight: 20, reps: 10 })
+    expect(progress(curl, { weight: K(12.5), reps: 10, targetReps: 10, feel: 'hard', prevFeel: 'good' })).toMatchObject({ weight: K(12.5), reps: 10 })
+    expect(progress(curl, { weight: K(12.5), reps: 11, targetReps: 11, feel: 'hard', prevFeel: 'hard' })).toMatchObject({ weight: K(10), reps: 10 })
   })
   it('missed target is treated as Hard and keeps the target', () => {
     const r = progress(curl, { weight: 25, reps: 9, targetReps: 11, feel: 'easy', prevFeel: null })
@@ -58,7 +59,7 @@ describe('progression (7.5)', () => {
   })
   it('maintain: only Hard lowers the weight', () => {
     expect(progress(thrust, { weight: 90, reps: 10, targetReps: 10, feel: 'easy', prevFeel: null })).toMatchObject({ weight: 90, reps: 10 })
-    expect(progress(thrust, { weight: 90, reps: 10, targetReps: 10, feel: 'hard', prevFeel: null })).toMatchObject({ weight: 80, reps: 10 })
+    expect(progress(thrust, { weight: K(40), reps: 10, targetReps: 10, feel: 'hard', prevFeel: null })).toMatchObject({ weight: K(35), reps: 10 })
   })
 })
 
@@ -466,7 +467,7 @@ describe('next week from last week', () => {
   it('the summary lists what each day will ask for', () => {
     const data = { ...base(), targets: { incline_curl: { user_id: 'u', exercise_key: 'incline_curl', weight_lb: 20, reps: 11, last_feel: 'good', times_done: 3, calibrated: true } as any } }
     const lines = targetLines(data).join('\n')
-    expect(lines).toContain('Incline curl 3×20 lb × 11 (last: good)')
+    expect(lines).toContain('Incline curl 3×9 kg × 11 (last: good)')
     expect(lines).toContain('Day C')
   })
 })
