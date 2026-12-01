@@ -210,9 +210,11 @@ export function dayPlan(data: Data, d = localDate()): PlanItem[] {
   })
 
   // Quran: a daily check-in, like protein. Any amount makes the day done.
+  // When a weekly revision page is set, reading it is the check-in, so this row is hidden (the revision row below covers it).
+  const hasRevision = !!data.appState?.settings?.quran_revision
   const q = logs.filter(isQuranCheckin)
   const streak = quranStreak(data.logs, d)
-  items.push({
+  if (!hasRevision) items.push({
     key: 'quran', icon: 'quran', title: 'Quran',
     sub: q.length ? `✓ ${q.map((l) => amountLabel(l.data.amount)).join(' + ')}${streak > 1 ? ` · ${streak}-day streak` : ''}`
       : `${QURAN_AMOUNTS.map(([, label]) => label.toLowerCase()).join(', ')}${streak ? ` · ${streak}-day streak` : ''}`,
@@ -224,7 +226,8 @@ export function dayPlan(data: Data, d = localDate()): PlanItem[] {
   if (rev) {
     const read = !!data.appState?.settings?.quran_revision_days?.includes(d)
     items.push({
-      key: 'quran_revision', icon: 'quran', title: 'Quran revision', sub: read ? `✓ ${revisionLabel(rev)}` : revisionLabel(rev),
+      key: 'quran_revision', icon: 'quran', title: 'Quran revision',
+      sub: `${read ? '✓ ' : ''}${revisionLabel(rev)}${streak > 1 ? ` · ${streak}-day streak` : ''}`,
       done: read, action: { kind: 'sheet', sheet: 'quranRevision' },
     })
   }
@@ -239,14 +242,21 @@ export function dayPlan(data: Data, d = localDate()): PlanItem[] {
     })
   }
 
-  // Mondays: LinkedIn round for the racing & exotic car companies in the tracker.
-  if (dow(d) === 1) {
-    const done = !!data.appState?.settings?.car_connect_days?.includes(d)
-    const cars = (data.appState?.settings?.companies ?? []).filter(isRacing).length
-    items.push({
-      key: 'car_connect', icon: 'company', title: 'LinkedIn: racing & exotic car companies',
-      sub: done ? '✓ Done this week' : `Every Monday · ${cars} companies`, done, action: { kind: 'sheet', sheet: 'carConnect' },
-    })
+  // LinkedIn round for the racing & exotic car companies: due Monday; if missed, it stays every day until done that week.
+  {
+    const days = data.appState?.settings?.car_connect_days ?? []
+    const ws = weekStart(d)
+    const doneThisWeek = days.some((x) => x >= ws && x <= d)
+    const doneToday = days.includes(d)
+    if (!doneThisWeek || doneToday) {
+      const cars = (data.appState?.settings?.companies ?? []).filter(isRacing).length
+      const late = daysBetween(ws, d)
+      items.push({
+        key: 'car_connect', icon: 'company', title: 'LinkedIn: racing & exotic car companies',
+        sub: doneToday ? '✓ Done this week' : late > 0 ? `Missed Monday · ${cars} companies` : `Every Monday · ${cars} companies`,
+        done: doneToday, action: { kind: 'sheet', sheet: 'carConnect' },
+      })
+    }
   }
 
   // Sundays (reset day): read the whole life plan once a week.

@@ -9,7 +9,7 @@ import { restAfterSet, restBetween, unlockAudio } from './rest'
 import { surahLatin } from '../data/surahs'
 import { swimTarget } from './plan'
 import { cleanTag, tagLabel } from './focustags'
-import { amountLabel, type QuranAmount } from './qurandaily'
+import { amountLabel, isQuranCheckin, type QuranAmount } from './qurandaily'
 import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
 import { isDeadEnd } from './companies'
 import { splitPriority } from './tasks'
@@ -324,6 +324,8 @@ export function setQuranRevision(r: { page: number; surah: number | null; juz: n
 export function markRevisionRead(d = localDate()) {
   const days = get().appState?.settings.quran_revision_days ?? []
   if (!days.includes(d)) patchSettings({ quran_revision_days: [...days, d].slice(-120) })
+  // Reading the revision page is today's Quran check-in too (keeps the Quran streak going).
+  if (!get().logs.some((l) => isQuranCheckin(l) && l.local_date === d)) logQuranCheckin('page')
 }
 
 export function markPlanRead(d = localDate()) {
