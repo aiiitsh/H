@@ -1,4 +1,4 @@
-import { fromKg as K } from './format'
+import { fromKg as K, fromKg, dumbbellKg, fmtW, stepW } from './format'
 import { pickWords, todayWords } from './vocab'
 import { diffSettings, mergeSettings } from './settingsmerge'
 import { amountSummary, daysDone, planReadStatus, quranStreak } from './qurandaily'
@@ -692,5 +692,18 @@ describe('French words of the day', () => {
     expect(p2.find((i) => i.key === 'quran_revision')!.done).toBe(true)
     expect(p2.find((i) => i.key === 'french_words')!.done).toBe(true)
     expect(dayPlan(base({}), '2026-11-22').find((i) => i.key === 'french_words' || i.key === 'quran_revision')).toBeUndefined()
+  })
+})
+
+describe('kg dumbbells', () => {
+  it('moves old lb targets to real 2.5 kg dumbbells', () => {
+    expect(dumbbellKg(40)).toBe(17.5)
+    expect(dumbbellKg(45)).toBe(20)
+    expect(dumbbellKg(60)).toBe(27.5)
+    expect(dumbbellKg(25, true)).toBe(10)
+    expect(dumbbellKg(5)).toBe(2.5)
+    expect(fmtW(fromKg(17.5))).toBe('17.5 KG')
+    expect(fmtW(stepW(fromKg(17.5), 5, 1))).toBe('20 KG')
+    expect(fmtW(stepW(fromKg(5), 2.5, 1))).toBe('7.5 KG')
   })
 })

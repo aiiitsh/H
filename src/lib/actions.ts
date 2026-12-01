@@ -1,7 +1,7 @@
 // Every user action. Each one updates local state, writes, and (where it makes sense) offers Undo.
 import { get, newId, patchApp, putRows, putTarget, removeRow, set, uid } from './store'
 import { toast } from './toast'
-import { kgText } from './format'
+import { dumbbellKg, fromKg, kgText } from './format'
 import { addDays, hhmm, localDate, minutesBetween, nowIso, fmtDur } from './time'
 import { CARDIO, DAYS, EX, isSecs, nextDay, type Sport } from '../data/program'
 import { progress } from './progression'
@@ -279,6 +279,19 @@ export function setSkillProgress(key: string, p: { pct: number; level?: number; 
   const next = { ...cur, pct: Math.max(0, Math.min(100, p.pct)), ...(p.level ? { level: p.level, level_name: p.level_name || cur.level_name } : {}) }
   patchApp({ skills: { ...app.skills, [key]: next } })
   toast(`${cur.name}: ${next.level !== cur.level ? `level ${next.level} · ` : ''}${next.pct}%`, () => patchApp({ skills: { ...(get().appState?.skills ?? {}), [key]: cur } }))
+}
+
+/** One time (1 Dec 2026, Egypt): every weighted target moves to a real kg dumbbell from his last progress. */
+export function roundTargetsToKg() {
+  const app = get().appState
+  if (!app || app.settings.kg_targets_v1) return
+  for (const t of Object.values(get().targets)) {
+    const e = EX[t.exercise_key]
+    if (!e || e.kind !== 'weighted' || t.weight_lb == null) continue
+    const w = fromKg(dumbbellKg(t.weight_lb, t.last_feel === 'hard'))
+    if (w !== t.weight_lb) putTarget({ ...t, weight_lb: w })
+  }
+  patchSettings({ kg_targets_v1: true })
 }
 
 /** Add a French word (French → English). */

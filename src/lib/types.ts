@@ -107,6 +107,8 @@ export interface Settings {
   quran_revision?: QuranRevision
   /** days (local dates) the revision page was read */
   quran_revision_days?: string[]
+  /** set once the targets were moved to real kg dumbbells (1 Dec 2026) */
+  kg_targets_v1?: boolean
 }
 
 export interface VocabWord { id: string; fr: string; en: string; added: string }
