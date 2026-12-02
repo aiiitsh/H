@@ -1,6 +1,7 @@
 // Every user action. Each one updates local state, writes, and (where it makes sense) offers Undo.
 import { get, newId, patchApp, putRows, putTarget, removeRow, set, uid } from './store'
 import { toast } from './toast'
+import { dumbbellKg, fromKg, kgText } from './format'
 import { addDays, hhmm, localDate, minutesBetween, nowIso, fmtDur } from './time'
 import { CARDIO, DAYS, EX, isSecs, nextDay, type Sport } from '../data/program'
 import { progress } from './progression'
@@ -8,9 +9,11 @@ import { restAfterSet, restBetween, unlockAudio } from './rest'
 import { surahLatin } from '../data/surahs'
 import { swimTarget } from './plan'
 import { cleanTag, tagLabel } from './focustags'
-import { amountLabel, type QuranAmount } from './qurandaily'
+import { amountLabel, isQuranCheckin, type QuranAmount } from './qurandaily'
+import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
+import { isDeadEnd } from './companies'
 import { splitPriority } from './tasks'
-import type { ActiveSession, AppState, DayCode, Feel, FocusBlock, FocusTag, HabitEntry, LifePlan, LifeStep, Log, LogType, PlanSlot, Priority, QuranEvent, StepState, Target, Task, WeekPlan, Workout, WorkoutSet } from './types'
+import type { ActiveSession, AppState, DayCode, Feel, FocusBlock, FocusTag, HabitEntry, LifePlan, LifeStep, Log, LogType, PlanSlot, Priority, QuranEvent, Company, StepState, Target, Task, WeekPlan, Workout, WorkoutSet } from './types'
 
 // ---------- generic logs ----------
 
@@ -268,6 +271,63 @@ export function markMonthCheckin(d = localDate()) {
   if (!done.includes(d)) patchSettings({ month_checkins: [...done, d].slice(-36) })
 }
 
+/** Thenx skill progress (optional, from the session's skill step): new % and, on a level-up, the new level. */
+export function setSkillProgress(key: string, p: { pct: number; level?: number; level_name?: string }) {
+  const app = get().appState
+  const cur = app?.skills?.[key]
+  if (!app || !cur) return
+  const next = { ...cur, pct: Math.max(0, Math.min(100, p.pct)), ...(p.level ? { level: p.level, level_name: p.level_name || cur.level_name } : {}) }
+  patchApp({ skills: { ...app.skills, [key]: next } })
+  toast(`${cur.name}: ${next.level !== cur.level ? `level ${next.level} · ` : ''}${next.pct}%`, () => patchApp({ skills: { ...(get().appState?.skills ?? {}), [key]: cur } }))
+}
+
+/** One time (1 Dec 2026, Egypt): every weighted target moves to a real kg dumbbell from his last progress. */
+export function roundTargetsToKg() {
+  const app = get().appState
+  if (!app || app.settings.kg_targets_v1) return
+  for (const t of Object.values(get().targets)) {
+    const e = EX[t.exercise_key]
+    if (!e || e.kind !== 'weighted' || t.weight_lb == null) continue
+    const w = fromKg(dumbbellKg(t.weight_lb, t.last_feel === 'hard'))
+    if (w !== t.weight_lb) putTarget({ ...t, weight_lb: w })
+  }
+  patchSettings({ kg_targets_v1: true })
+}
+
+/** Add a French word (French → English). */
+export function addWord(fr: string, en: string) {
+  const words = get().appState?.settings.vocab ?? []
+  const w = { id: newId(), fr: fr.trim(), en: en.trim(), added: localDate() }
+  patchSettings({ vocab: [...words, w] })
+  toast(`Added ${w.fr}`, () => patchSettings({ vocab: (get().appState?.settings.vocab ?? []).filter((x) => x.id !== w.id) }))
+}
+
+export function deleteWord(id: string) {
+  const words = get().appState?.settings.vocab ?? []
+  const w = words.find((x) => x.id === id)
+  if (!w) return
+  patchSettings({ vocab: words.filter((x) => x.id !== id) })
+  toast(`Deleted ${w.fr}`, () => patchSettings({ vocab: [...(get().appState?.settings.vocab ?? []), w] }))
+}
+
+/** Today's 5 words revised. */
+export function markWordsDone(t: { day: string; ids: string[] }) {
+  patchSettings({ vocab_daily: { day: t.day, ids: t.ids, done: true } })
+}
+
+/** New Quran revision page for this week. */
+export function setQuranRevision(r: { page: number; surah: number | null; juz: number | null }, since = localDate()) {
+  patchSettings({ quran_revision: { ...r, since } })
+}
+
+/** This week's revision page read today. */
+export function markRevisionRead(d = localDate()) {
+  const days = get().appState?.settings.quran_revision_days ?? []
+  if (!days.includes(d)) patchSettings({ quran_revision_days: [...days, d].slice(-120) })
+  // Reading the revision page is today's Quran check-in too (keeps the Quran streak going).
+  if (!get().logs.some((l) => isQuranCheckin(l) && l.local_date === d)) logQuranCheckin('page')
+}
+
 export function markPlanRead(d = localDate()) {
   const reads = get().appState?.settings.plan_reads ?? []
   if (!reads.includes(d)) patchSettings({ plan_reads: [...reads, d].slice(-104) })
@@ -327,7 +387,7 @@ export function adjustTarget(key: string, dw: number, dr: number) {
   if (!t) return
   const next: Target = {
     ...t,
-    weight_lb: t.weight_lb == null ? null : Math.max(0, Math.round((t.weight_lb + dw) * 100) / 100),
+    weight_lb: t.weight_lb == null ? null : Math.max(0, Math.round((t.weight_lb + dw) * 1000) / 1000),
     reps: Math.max(1, t.reps + dr),
   }
   putTarget(next)
@@ -421,7 +481,7 @@ export interface FinishSummary {
 function fmtTarget(key: string, w: number | null, r: number) {
   const e = EX[key]
   const unit = isSecs(e) ? ' s' : ''
-  return w != null ? `${w} lb × ${r}` : `${r}${unit}`
+  return w != null ? `${kgText(w)} × ${r}` : `${r}${unit}`
 }
 
 /** Save workouts + workout_sets rows, update targets, advance the rotation. */
@@ -600,6 +660,94 @@ export function updateTask(id: string, patch: Partial<Task>) {
 export function toggleTask(id: string) {
   const t = tasksNow().find((x) => x.id === id)
   if (t) updateTask(id, { done_at: t.done_at ? null : nowIso() })
+}
+
+// ---------- companies ----------
+
+const companiesNow = () => get().appState?.settings.companies ?? []
+
+export function saveCompany(c: Company) {
+  const list = companiesNow()
+  const exists = list.some((x) => x.id === c.id)
+  patchSettings({ companies: exists ? list.map((x) => (x.id === c.id ? c : x)) : [...list, c] })
+  toast(exists ? `${c.name} saved` : `${c.name} added`)
+}
+
+/** One tap: applied (and, with mitacs, reached out for Mitacs too). Clears an "Apply" next step. */
+export function markApplied(id: string, mitacs = false) {
+  const prev = companiesNow()
+  const c = prev.find((x) => x.id === id)
+  if (!c) return
+  const next: Company = {
+    ...c,
+    job: { ...(c.job ?? {}), status: 'applied' },
+    ...(mitacs ? { mitacs: { contact: c.mitacs?.contact ?? null, status: 'emailed' as const, last_contact: localDate() } } : {}),
+    ...(c.next === 'Apply' ? { next: null, next_on: null } : {}),
+  }
+  patchSettings({ companies: prev.map((x) => (x.id === id ? next : x)) })
+  toast(mitacs ? `${c.name}: applied + Mitacs` : `${c.name}: applied`, () => patchSettings({ companies: prev }))
+}
+
+/** The applied checkbox: untick puts it back to "to apply". */
+export function toggleApplied(id: string) {
+  const c = companiesNow().find((x) => x.id === id)
+  if (!c?.job) return
+  if (c.job.status === 'to_apply') { markApplied(id); return }
+  const prev = companiesNow()
+  patchSettings({ companies: prev.map((x) => (x.id === id ? { ...x, job: { ...x.job!, status: 'to_apply' } } : x)) })
+  toast(`${c.name}: not applied`, () => patchSettings({ companies: prev }))
+}
+
+/**
+ * Keeps the tracker current in one save: new APM List jobs go straight in, and companies with nothing left to do
+ * (no Canadian office for Mitacs, and no open internship) are removed and kept from coming back.
+ */
+export function syncCompanies(jobs: ApmJob[]) {
+  const app = get().appState
+  if (!app) return
+  const today = localDate()
+  const now = new Date().toISOString()
+  const hidden = app.settings.apm_hidden ?? []
+  const added = jobsToAdd(jobs, companiesNow(), hidden).map((j) => companyFromJob(j, newId(), now, today))
+  const all = [...companiesNow(), ...added]
+  const dead = all.filter((c) => isDeadEnd(c, today))
+  if (!added.length && !dead.length) return
+  const keep = all.filter((c) => !isDeadEnd(c, today))
+  const gone = dead.map((c) => c.apm_id).filter((id): id is string => !!id)
+  patchSettings({ companies: keep, ...(gone.length ? { apm_hidden: [...hidden, ...gone].slice(-500) } : {}) })
+}
+
+/** Monday LinkedIn round for car companies: done for today. */
+export function markCarConnect(d = localDate()) {
+  const days = get().appState?.settings.car_connect_days ?? []
+  if (!days.includes(d)) patchSettings({ car_connect_days: [...days, d].slice(-60) })
+}
+
+/** LinkedIn connections sent to people at this company (Mitacs status). */
+export function markLinkedinSent(id: string) {
+  const prev = companiesNow()
+  const c = prev.find((x) => x.id === id)
+  if (!c) return
+  patchSettings({ companies: prev.map((x) => (x.id === id ? { ...x, mitacs: { contact: x.mitacs?.contact ?? null, status: 'linkedin', last_contact: localDate() } } : x)) })
+  toast(`${c.name}: LinkedIn sent`, () => patchSettings({ companies: prev }))
+}
+
+/** Reached out about Mitacs (for a posting whose deadline passed). */
+export function markMitacsReached(id: string) {
+  const prev = companiesNow()
+  const c = prev.find((x) => x.id === id)
+  if (!c) return
+  patchSettings({ companies: prev.map((x) => (x.id === id ? { ...x, mitacs: { contact: x.mitacs?.contact ?? null, status: 'emailed', last_contact: localDate() } } : x)) })
+  toast(`${c.name}: reached out for Mitacs`, () => patchSettings({ companies: prev }))
+}
+
+/** Deleting a company that came from APM List also keeps it from being added again. */
+export function deleteCompany(id: string) {
+  const prev = companiesNow()
+  const prevHidden = get().appState?.settings.apm_hidden ?? []
+  const c = prev.find((x) => x.id === id)
+  patchSettings({ companies: prev.filter((x) => x.id !== id), ...(c?.apm_id ? { apm_hidden: [...prevHidden, c.apm_id].slice(-500) } : {}) })
+  toast(`${c?.name ?? 'Company'} deleted`, () => patchSettings({ companies: prev, apm_hidden: prevHidden }))
 }
 
 export function deleteTask(id: string) {

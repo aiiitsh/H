@@ -10,7 +10,9 @@ import { WEEKDAYS, planFor, slotStatus, slotText, unplanned } from './weekplan'
 import { doneBetween, dueLabel, isOpen, sortTasks } from './tasks'
 import { byCategory, byWhat, tagOf } from './focustags'
 import { lifeText } from './life'
+import { JOB_STATUS, MITACS_STATUS, PULLS, byIndustry, labelOf, sortCompanies } from './companies'
 import { amountSummary, quranStreak } from './qurandaily'
+import { kgText } from './format'
 
 export function weightChanges(data: Data, w: Pick<WeekStats, 'sets' | 'workouts'>) {
   const out: { key: string; name: string; from: string; to: string; dir: number }[] = []
@@ -23,7 +25,7 @@ export function weightChanges(data: Data, w: Pick<WeekStats, 'sets' | 'workouts'
     rows.sort((a, b) => order(a.workout_id).localeCompare(order(b.workout_id)))
     const first = rows[0], last = rows[rows.length - 1]
     const t = data.targets[key]
-    const fmt = (wt: number | null, r: number | null) => (wt != null ? `${wt} lb × ${r}` : `${r}${isSecs(ex) ? ' s' : ''}`)
+    const fmt = (wt: number | null, r: number | null) => (wt != null ? `${kgText(wt)} × ${r}` : `${r}${isSecs(ex) ? ' s' : ''}`)
     const toW = last.next_weight_lb ?? t?.weight_lb ?? null
     const toR = last.next_reps ?? t?.reps ?? null
     const dw = (toW ?? 0) - (first.weight_lb ?? 0)
@@ -65,8 +67,8 @@ export function buildJson(data: Data, start: string) {
     return { date: d, minutes: Math.round(bl.reduce((a, b) => a + minutesBetween(b.started_at, b.ended_at), 0)), blocks: bl.map((b) => ({ start: hhmm(b.started_at), min: Math.round(minutesBetween(b.started_at, b.ended_at)), end_reason: b.end_reason, category: tagOf(st, b.id).cat ?? null, what: tagOf(st, b.id).what ?? null })) }
   })
   return {
-    app: 'Ahmed OS',
-    week_start: w.start, week_end: w.end, generated_at: new Date().toISOString(), timezone: TZ, units: 'lb',
+    app: 'H',
+    week_start: w.start, week_end: w.end, generated_at: new Date().toISOString(), timezone: TZ, units: 'kg',
     training: {
       sessions: w.workouts.length, by_day: w.byDayCode,
       workouts: w.workouts.map((wo) => ({
@@ -110,7 +112,7 @@ export function targetLines(data: Data): string[] {
       if (!e || e.kind === 'prep' || e.kind === 'skill' || e.kind === 'stretch') return []
       const t = data.targets[k]
       const reps = t?.reps ?? e.lo
-      const load = e.kind === 'weighted' ? `${t?.weight_lb ?? e.start} lb × ${reps}` : `${reps}${isSecs(e) ? ' s' : ''}`
+      const load = e.kind === 'weighted' ? `${kgText(t?.weight_lb ?? e.start ?? 0)} × ${reps}` : `${reps}${isSecs(e) ? ' s' : ''}`
       return [`${e.short} ${e.sets}×${load}${t?.last_feel ? ` (last: ${t.last_feel})` : ''}`]
     })
     return `  - Day ${d} ${DAYS[d].name}: ${parts.join('; ')}`
@@ -121,7 +123,7 @@ export function buildText(data: Data, start: string): string {
   const { w, ins, coach, changes } = buildWeek(data, start)
   const L: string[] = []
   const h = (t: string) => L.push('', `## ${t}`)
-  L.push(`AHMED OS · WEEK ${fmtDay(w.start)} → ${fmtDay(w.end)} (Mon–Sun, ${TZ}, weights in lb)`)
+  L.push(`H · WEEK ${fmtDay(w.start)} → ${fmtDay(w.end)} (Mon–Sun, ${TZ}, weights in kg)`)
   L.push('Please review: weights to raise/lower, muscle balance, core and posture work, cardio (swims/hikes), and give me 3 concrete tips to focus longer next week based on my training.')
 
   h('Insights (app rules)')
@@ -138,8 +140,8 @@ export function buildText(data: Data, start: string): string {
       if (s.skipped) { L.push(`  - ${s.name_used}: skipped`); continue }
       if (ex?.kind === 'stretch' || ex?.kind === 'prep') { L.push(`  - ${s.name_used}: done`); continue }
       const unit = ex && isSecs(ex) ? 's' : ''
-      const load = s.weight_lb != null ? ` @ ${s.weight_lb} lb` : ''
-      const next = s.next_reps != null ? ` → next ${s.next_weight_lb != null ? `${s.next_weight_lb} lb × ` : ''}${s.next_reps}${unit}` : ''
+      const load = s.weight_lb != null ? ` @ ${kgText(s.weight_lb)}` : ''
+      const next = s.next_reps != null ? ` → next ${s.next_weight_lb != null ? `${kgText(s.next_weight_lb)} × ` : ''}${s.next_reps}${unit}` : ''
       L.push(`  - ${s.name_used}: ${s.sets}×${s.reps}${unit}${load} · ${s.feel?.toUpperCase() ?? '-'}${next}`)
     }
   }
@@ -214,7 +216,7 @@ export function buildMonthText(data: Data, today = localDate()): string {
   const L: string[] = []
   const h = (t: string) => L.push('', `## ${t}`)
 
-  L.push(`AHMED OS · MONTH ${fmtDay(starts[0])} → ${fmtDay(addDays(cur, -1))} + this week so far (Mon–Sun weeks, ${TZ}, weights in lb)`)
+  L.push(`H · MONTH ${fmtDay(starts[0])} → ${fmtDay(addDays(cur, -1))} + this week so far (Mon–Sun weeks, ${TZ}, weights in kg)`)
   L.push('Please compare my last full week with the weeks before it, point out trends (good and bad), and help me plan the coming week Mon–Sun: gym days (A/C/B/D), swim and rest, weights to raise or lower, APT/posture work (no glute growth), 3 concrete tips to focus longer, and how my focus time splits across categories (Afflo, Study, Planning, Farq…) and what to shift to be more productive.')
   L.push(`Program: Mon A = pull + arms (muscle-up), Tue C = legs, core + knees, Thu B = push + arms (planche), Sat D = size day, Sun slow swim, Wed/Fri rest. Goals: 4 sessions, arms 12–20 sets, protein ${proteinGoal(data)} g on 5+ days, focus 15 h.`)
 
@@ -330,6 +332,21 @@ export function buildMonthText(data: Data, today = localDate()): string {
     const late = open.filter((t) => t.due && t.due < today)
     L.push(`Open: ${open.length}${late.length ? ` · ${late.length} late` : ''}`)
     for (const t of open.slice(0, 30)) L.push(`  - ${t.priority ? `[P${t.priority}] ` : ''}${t.title}${t.due ? ` (${dueLabel(t.due, today)})` : ''}`)
+  }
+
+  // Companies tracker
+  const companies = settings?.companies ?? []
+  if (companies.length) {
+    h('Companies (job applications + Mitacs outreach)')
+    const jobs = companies.filter((c) => c.job)
+    const outreach = companies.filter((c) => c.mitacs)
+    L.push(`${companies.length} companies · jobs: ${JOB_STATUS.map(([k, l]) => `${l} ${jobs.filter((c) => c.job!.status === k).length}`).join(', ')}`)
+    L.push(`Mitacs: ${MITACS_STATUS.map(([k, l]) => `${l} ${outreach.filter((c) => c.mitacs!.status === k).length}`).join(', ')}`)
+    L.push('Pull by industry: ' + (byIndustry(companies).map((g) => `${g.industry} (${g.pulled} pulled, ${g.neutral} neutral, ${g.pushed} pushed)`).join('; ') || 'none'))
+    for (const c of sortCompanies(companies)) {
+      const parts = [c.job && `job ${labelOf(JOB_STATUS, c.job.status)}${c.job.deadline ? ` (deadline ${c.job.deadline})` : ''}`, c.mitacs && `Mitacs ${labelOf(MITACS_STATUS, c.mitacs.status)}`, c.pull && labelOf(PULLS, c.pull), c.next && `next: ${c.next}${c.next_on ? ` by ${c.next_on}` : ''}`].filter(Boolean)
+      L.push(`  - ${c.name}${c.industry ? ` [${c.industry}]` : ''}: ${parts.join(' · ')}`)
+    }
   }
 
   // Learn

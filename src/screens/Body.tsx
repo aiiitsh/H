@@ -3,7 +3,7 @@ import { useStore } from '../lib/store'
 import { weekStats, fmt1 } from '../lib/stats'
 import { fmtDay, fmtDur, minutesBetween, weekStart } from '../lib/time'
 import { adjustTarget, deleteWorkout, editSet, startSession, swimPlan } from '../lib/actions'
-import { fmtW } from '../lib/format'
+import { fmtW, kgStep, stepW } from '../lib/format'
 import { DAY_ORDER, DAYS, EX, EXERCISES, GROUPS, isSecs, repStep, type Exercise } from '../data/program'
 import type { DayCode, WorkoutSet } from '../lib/types'
 import { Bar, DeleteX, Label, Sparkline, Stepper } from '../components/ui'
@@ -211,7 +211,7 @@ function Targets() {
               {open === e.key && (
                 <div className="row wrap" style={{ gap: 16, padding: '6px 0 14px', justifyContent: 'center' }}>
                   {e.kind === 'weighted' && (
-                    <Stepper value={fmtW(t.weight_lb, false)} sub={`weight · step ${e.step}`} onMinus={() => adjustTarget(e.key, -e.step, 0)} onPlus={() => adjustTarget(e.key, e.step, 0)} />
+                    <Stepper value={fmtW(t.weight_lb, false)} sub={`kg · step ${kgStep(e.step)}`} onMinus={() => adjustTarget(e.key, stepW(t.weight_lb, e.step, -1) - (t.weight_lb ?? 0), 0)} onPlus={() => adjustTarget(e.key, stepW(t.weight_lb, e.step, 1) - (t.weight_lb ?? 0), 0)} />
                   )}
                   <Stepper value={t.reps} sub={isSecs(e) ? 'seconds' : 'reps'}
                     onMinus={() => adjustTarget(e.key, 0, -repStep(e))} onPlus={() => adjustTarget(e.key, 0, repStep(e))} />
@@ -280,8 +280,8 @@ function SetEditor({ set }: { set: WorkoutSet }) {
       {!set.skipped && (
         <div className="row wrap" style={{ gap: 12, justifyContent: 'center' }}>
           {canWeigh && (
-            <Stepper value={fmtW(w, false)} sub={`lb · step ${e.step}`} onMinus={() => editSet(set, { weight_lb: Math.max(0, (w ?? 0) - e.step) })}
-              onPlus={() => editSet(set, { weight_lb: (w ?? 0) + e.step })} />
+            <Stepper value={fmtW(w, false)} sub={`kg · step ${kgStep(e.step)}`} onMinus={() => editSet(set, { weight_lb: stepW(w, e.step, -1) })}
+              onPlus={() => editSet(set, { weight_lb: stepW(w, e.step, 1) })} />
           )}
           <Stepper value={set.reps ?? 0} sub={isSecs(e) ? 'seconds' : 'reps'} onMinus={() => editSet(set, { reps: Math.max(1, (set.reps ?? e.lo) - repStep(e)) })}
             onPlus={() => editSet(set, { reps: (set.reps ?? e.lo) + repStep(e) })} />

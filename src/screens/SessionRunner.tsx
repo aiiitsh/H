@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { useStore } from '../lib/store'
-import { addRest, completeStep, discardSession, finishSession, goToStep, setDone, skipRest, updateStep, type FinishSummary } from '../lib/actions'
+import { setSkillProgress, addRest, completeStep, discardSession, finishSession, goToStep, setDone, skipRest, updateStep, type FinishSummary } from '../lib/actions'
 import { beep, keepAwake } from '../lib/rest'
 import { fmtStopwatch, minutesBetween } from '../lib/time'
-import { fmtW } from '../lib/format'
+import { fmtW, stepW } from '../lib/format'
 import { DAYS, EX, isSecs, repStep } from '../data/program'
 import type { Feel, StepState } from '../lib/types'
 import { Label, Stepper, useNow } from '../components/ui'
@@ -77,7 +77,46 @@ export function SessionRunner() {
   )
 }
 
+type Prog = { pct: number; level?: number; level_name?: string } | null
+
+/** Optional: raise the Thenx progress % (or level up). Saved only when a time is picked, and only if changed. */
+function SkillProgress({ skillKey, value, onChange }: { skillKey: string; value: Prog; onChange: (p: Prog) => void }) {
+  const cur = useStore((s) => s.appState?.skills?.[skillKey])
+  const [open, setOpen] = useState(false)
+  if (!cur) return null
+  const pct = value?.pct ?? cur.pct
+  const level = value?.level ?? cur.level
+  const set = (p: Partial<NonNullable<Prog>>) => {
+    const n = { pct, level: value?.level, level_name: value?.level_name, ...p }
+    onChange(n.pct === cur.pct && !n.level ? null : n)
+  }
+  if (!open) {
+    return (
+      <button className="chip" onClick={() => setOpen(true)}>
+        Level {cur.level} · {cur.level_name} · {cur.pct}%{value ? ` → ${value.level ? `L${value.level} · ` : ''}${value.pct}%` : ''} · update (optional)
+      </button>
+    )
+  }
+  return (
+    <div className="stack" style={{ gap: 10, width: '100%', alignItems: 'center' }}>
+      <Label>Progress (optional) · Level {level}{value?.level ? ` · ${value.level_name || 'new level'}` : ` · ${cur.level_name}`}</Label>
+      <Stepper value={`${pct}%`} sub="progress" onMinus={() => set({ pct: Math.max(0, pct - 1) })} onPlus={() => set({ pct: Math.min(100, pct + 1) })} />
+      <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+        {[5, 10].map((d) => <button key={d} className="chip sm" onClick={() => set({ pct: Math.min(100, pct + d) })}>+{d}%</button>)}
+        {!value?.level
+          ? <button className="chip sm" onClick={() => set({ level: cur.level + 1, level_name: '', pct: 0 })}>Level up → {cur.level + 1}</button>
+          : <button className="chip sm" onClick={() => onChange(null)}>Undo level up</button>}
+      </div>
+      {value?.level && (
+        <input className="field" style={{ width: '100%' }} placeholder={`Level ${value.level} name (optional)`} value={value.level_name ?? ''}
+          onChange={(ev) => set({ level_name: ev.target.value })} />
+      )}
+    </div>
+  )
+}
+
 function Step({ idx, st, stepStartedAt }: { idx: number; st: StepState; stepStartedAt: string }) {
+  const [prog, setProg] = useState<Prog>(null)
   const e = EX[st.key]
   const target = useStore((s) => s.targets[st.key])
   if (e.kind === 'skill') {
@@ -88,10 +127,11 @@ function Step({ idx, st, stepStartedAt }: { idx: number; st: StepState; stepStar
         <Icon name={e.icon} size={84} strokeWidth={1.1} />
         <Label>Thenx · {e.short}</Label>
         <p style={{ fontSize: 16 }}>{e.note}</p>
+        <SkillProgress skillKey={e.skill!} onChange={setProg} value={prog} />
         <Label>How long did it take?{elapsed >= 5 ? ` (clock says ${elapsed} min)` : ''}</Label>
         <div className="grid3" style={{ width: '100%' }}>
           {[10, 15, 20, 25, 30, 45].map((m) => (
-            <button key={m} className="btn btn-big" onClick={() => completeStep(idx, { done: true, minutes: m })}>{m} min</button>
+            <button key={m} className="btn btn-big" onClick={() => { if (prog) setSkillProgress(e.skill!, prog); completeStep(idx, { done: true, minutes: m }) }}>{m} min</button>
           ))}
         </div>
         <button className="link" onClick={() => completeStep(idx, { skipped: true })}>Skip</button>
@@ -174,8 +214,8 @@ function Step({ idx, st, stepStartedAt }: { idx: number; st: StepState; stepStar
       </div>
       <div className="row wrap" style={{ gap: 14, justifyContent: 'center' }}>
         {weighted && (
-          <Stepper value={fmtW(w, false)} sub="weight" onMinus={() => updateStep(idx, { weight: Math.max(0, Math.round(((w ?? 0) - e.step) * 100) / 100) })}
-            onPlus={() => updateStep(idx, { weight: Math.round(((w ?? 0) + e.step) * 100) / 100 })} />
+          <Stepper value={fmtW(w, false)} sub="kg" onMinus={() => updateStep(idx, { weight: stepW(w, e.step, -1) })}
+            onPlus={() => updateStep(idx, { weight: stepW(w, e.step, 1) })} />
         )}
         <Stepper value={r} sub={secs ? 'seconds' : 'reps'} onMinus={() => updateStep(idx, { reps: Math.max(1, r - repInc) })}
           onPlus={() => updateStep(idx, { reps: r + repInc })} />

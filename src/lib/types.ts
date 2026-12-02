@@ -64,6 +64,8 @@ export interface SwimPlan {
 export interface Settings {
   /** Sundays (local dates) the full life plan was read */
   plan_reads?: string[]
+  /** Mondays the weekly LinkedIn round for car companies was done */
+  car_connect_days?: string[]
   /** 1st-of-the-month dates the monthly check-in with Claude was done */
   month_checkins?: string[]
   /** daily protein target, grams */
@@ -81,6 +83,10 @@ export interface Settings {
   week_plans?: Record<string, WeekPlan>
   /** To-do list. */
   tasks?: Task[]
+  /** Companies tracker: job applications and Mitacs outreach per company */
+  companies?: Company[]
+  /** APM List jobs hidden from the Companies feed */
+  apm_hidden?: string[]
   /** Focus categories (Afflo, Study, ...). */
   focus_categories?: string[]
   /** Labels for focus blocks, by block id. */
@@ -93,11 +99,25 @@ export interface Settings {
   life_plan?: LifePlan
   /** Daily French song card: which card is today's and whether it was read. */
   song_daily?: SongDaily
+  /** French words he added (French → English); 5 a day show after the song card */
+  vocab?: VocabWord[]
+  /** Today's 5 words and whether they were revised */
+  vocab_daily?: VocabDaily
+  /** This week's Quran revision page, shown every day until changed */
+  quran_revision?: QuranRevision
+  /** days (local dates) the revision page was read */
+  quran_revision_days?: string[]
+  /** set once the targets were moved to real kg dumbbells (1 Dec 2026) */
+  kg_targets_v1?: boolean
   /** Time zone the app day follows ('Africa/Cairo' or 'America/Toronto'). Default Cairo. */
   tz?: string
   /** Hour the day starts at (4–7). Default 6. */
   day_start_hour?: number
 }
+
+export interface VocabWord { id: string; fr: string; en: string; added: string }
+export interface VocabDaily { day: string; ids: string[]; done: boolean }
+export interface QuranRevision { page: number; surah: number | null; juz: number | null; since: string }
 
 export interface LifeStep {
   id: string
@@ -132,6 +152,38 @@ export interface LifePlan {
   /** index of the step Ahmed is at now */
   current: number
   updated_at?: string
+}
+
+export type CompanyJobStatus = 'to_apply' | 'applied' | 'interview' | 'offer' | 'no'
+export type MitacsStatus = 'to_contact' | 'linkedin' | 'emailed' | 'replied' | 'meeting' | 'project' | 'no'
+export type Pull = 'pulled' | 'neutral' | 'pushed'
+
+export interface Company {
+  id: string
+  name: string
+  industry?: string | null
+  city?: string | null
+  /** how the company felt: pulled, neutral or pushed away, with a one-line why */
+  pull?: Pull | null
+  pull_note?: string | null
+  /** job application track (null = not applying there) */
+  job?: { role?: string | null; link?: string | null; deadline?: string | null; referral?: boolean; status: CompanyJobStatus } | null
+  /** Mitacs outreach track (null = not reaching out) */
+  mitacs?: { contact?: string | null; status: MitacsStatus; last_contact?: string | null } | null
+  /** next step and its date (shows in Today's plan when due) */
+  next?: string | null
+  next_on?: string | null
+  priority?: Priority | null
+  notes?: string | null
+  /** APM List job this came from, the day it was posted, and whether it asks for an MBA */
+  apm_id?: string | null
+  posted?: string | null
+  mba?: boolean
+  /** his own call on the referral tag (else it comes from the research) */
+  referral_need?: 'needs' | 'no' | 'unsure' | null
+  /** his own call on whether it has a Canadian office (Mitacs needs one); else from the list */
+  canada_office?: 'yes' | 'no' | 'unsure' | null
+  created_at: string
 }
 
 export interface Task {

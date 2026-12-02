@@ -1,9 +1,14 @@
+import { fromKg as K, fromKg, dumbbellKg, fmtW, stepW } from './format'
+import { pickWords, todayWords } from './vocab'
 import { diffSettings, mergeSettings } from './settingsmerge'
 import { amountSummary, daysDone, planReadStatus, quranStreak } from './qurandaily'
 import { buildMonthText, buildText, targetLines } from './export'
 import { nextCard, today as dailyToday } from './songdaily'
 import { byCategory, byWhat, cleanTag } from './focustags'
 import { afterEach, describe, expect, it } from 'vitest'
+import { byIndustry, dueSteps, isDeadEnd, sortCompanies } from './companies'
+import { canadaOfficeOf } from '../data/canadaOffices'
+import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
 import { bundleOf, shouldReload } from './update'
 import { goalRun, milestoneOf, pendingMilestone, weeksAndDays } from './streakgoal'
 import { POMO_ROUNDS, advancePomo, freshPomo, startBreak, startWork } from './pomodoro'
@@ -17,7 +22,7 @@ import { restAfterSet, restBetween } from './rest'
 import { kgToLb } from './format'
 import type { Data } from './store'
 import { DAYS, EX } from '../data/program'
-import type { HabitEntry, Task, Workout, WorkoutSet } from './types'
+import type { Company, HabitEntry, Task, Workout, WorkoutSet } from './types'
 import { sortTasks, splitPriority, tasksForToday } from './tasks'
 import { countdownText, daysToNext, nextStep, parsePlan, quranTrack, stepColor, stepState, timelinePct } from './life'
 
@@ -31,15 +36,15 @@ describe('progression (7.5)', () => {
     expect(progress(curl, { weight: 20, reps: 10, targetReps: 10, feel: 'easy', prevFeel: null })).toMatchObject({ weight: 20, reps: 12 })
   })
   it('Easy at the top bumps weight and resets reps', () => {
-    expect(progress(curl, { weight: 20, reps: 12, targetReps: 12, feel: 'easy', prevFeel: null })).toMatchObject({ weight: 25, reps: 10 })
+    expect(progress(curl, { weight: K(10), reps: 12, targetReps: 12, feel: 'easy', prevFeel: null })).toMatchObject({ weight: K(12.5), reps: 10 })
   })
   it('Good adds 1 rep, then bumps weight at the top', () => {
     expect(progress(curl, { weight: 20, reps: 11, targetReps: 11, feel: 'good', prevFeel: null })).toMatchObject({ weight: 20, reps: 12 })
-    expect(progress(curl, { weight: 20, reps: 12, targetReps: 12, feel: 'good', prevFeel: null })).toMatchObject({ weight: 25, reps: 10 })
+    expect(progress(curl, { weight: K(10), reps: 12, targetReps: 12, feel: 'good', prevFeel: null })).toMatchObject({ weight: K(12.5), reps: 10 })
   })
   it('Hard keeps, Hard twice drops weight', () => {
-    expect(progress(curl, { weight: 25, reps: 10, targetReps: 10, feel: 'hard', prevFeel: 'good' })).toMatchObject({ weight: 25, reps: 10 })
-    expect(progress(curl, { weight: 25, reps: 11, targetReps: 11, feel: 'hard', prevFeel: 'hard' })).toMatchObject({ weight: 20, reps: 10 })
+    expect(progress(curl, { weight: K(12.5), reps: 10, targetReps: 10, feel: 'hard', prevFeel: 'good' })).toMatchObject({ weight: K(12.5), reps: 10 })
+    expect(progress(curl, { weight: K(12.5), reps: 11, targetReps: 11, feel: 'hard', prevFeel: 'hard' })).toMatchObject({ weight: K(10), reps: 10 })
   })
   it('missed target is treated as Hard and keeps the target', () => {
     const r = progress(curl, { weight: 25, reps: 9, targetReps: 11, feel: 'easy', prevFeel: null })
@@ -54,7 +59,7 @@ describe('progression (7.5)', () => {
   })
   it('maintain: only Hard lowers the weight', () => {
     expect(progress(thrust, { weight: 90, reps: 10, targetReps: 10, feel: 'easy', prevFeel: null })).toMatchObject({ weight: 90, reps: 10 })
-    expect(progress(thrust, { weight: 90, reps: 10, targetReps: 10, feel: 'hard', prevFeel: null })).toMatchObject({ weight: 80, reps: 10 })
+    expect(progress(thrust, { weight: K(40), reps: 10, targetReps: 10, feel: 'hard', prevFeel: null })).toMatchObject({ weight: K(35), reps: 10 })
   })
 })
 
@@ -483,7 +488,7 @@ describe('next week from last week', () => {
   it('the summary lists what each day will ask for', () => {
     const data = { ...base(), targets: { incline_curl: { user_id: 'u', exercise_key: 'incline_curl', weight_lb: 20, reps: 11, last_feel: 'good', times_done: 3, calibrated: true } as any } }
     const lines = targetLines(data).join('\n')
-    expect(lines).toContain('Incline curl 3×20 lb × 11 (last: good)')
+    expect(lines).toContain('Incline curl 3×9 kg × 11 (last: good)')
     expect(lines).toContain('Day C')
   })
 })
@@ -613,5 +618,116 @@ describe('daily targets', () => {
   })
   it('no separate stretches item: they are inside the gym session', () => {
     expect(dayPlan(base(), '2026-11-09').find((i) => i.key === 'routine')).toBeUndefined()
+  })
+})
+
+describe('companies tracker', () => {
+  const co = (id: string, extra: Partial<Company> = {}): Company => ({ id, name: id, created_at: '2026-11-16T12:00:00Z', ...extra })
+  it('shows steps due today or late, oldest first', () => {
+    const cs = [co('a', { next: 'x', next_on: '2026-11-17' }), co('b', { next: 'y', next_on: '2026-11-16' }), co('c', { next: 'z', next_on: '2026-11-10' }), co('d', { next_on: '2026-11-01' })]
+    expect(dueSteps(cs, '2026-11-16').map((c) => c.id)).toEqual(['c', 'b'])
+  })
+  it('apply-to-first order: closest deadline, then no deadline, then passed, then done', () => {
+    const today = '2026-11-16'
+    const cs = [co('done', { job: { status: 'applied', deadline: '2026-11-17' } }), co('nodl', { job: { status: 'to_apply' } }), co('passed', { job: { status: 'to_apply', deadline: '2026-11-01' } }),
+      co('later', { job: { status: 'to_apply', deadline: '2026-12-01' } }), co('soon', { job: { status: 'to_apply', deadline: '2026-11-20' } }), co('mitacs', { mitacs: { status: 'to_contact' } })]
+    expect(sortCompanies(cs, today).map((c) => c.id)).toEqual(['soon', 'later', 'nodl', 'passed', 'done', 'mitacs'])
+  })
+  it('groups industries by how they felt, strongest pull first', () => {
+    const cs = [co('t', { industry: 'Automotive', pull: 'pulled' }), co('m', { industry: 'automotive', pull: 'pulled' }), co('b', { industry: 'Banking', pull: 'pushed' }), co('x')]
+    const g = byIndustry(cs)
+    expect(g.map((x) => [x.industry, x.companies.length, x.pulled, x.pushed])).toEqual([['Automotive', 2, 2, 0], ['Banking', 1, 0, 1], ['No industry yet', 1, 0, 0]])
+  })
+})
+
+describe('APM List jobs added automatically', () => {
+  const job = (id: string, company: string, title = 'PM Intern', posted = '2026-11-10'): ApmJob => ({ id, company, title, url: `u/${id}`, locations: ['Toronto, ON'], posted, closes: '2026-12-01', first_seen: posted })
+  const co = (extra: Partial<Company>): Company => ({ id: 'x', name: 'X', created_at: '', ...extra })
+  it('skips jobs already tracked, deleted, added by hand, or duplicated', () => {
+    const jobs = [job('a', 'Adobe'), job('b', 'Microsoft'), job('c', 'Salesforce'), job('c2', 'Salesforce'), job('d', 'Tesla'), job('e', 'Stripe')]
+    const companies = [co({ name: 'Microsoft' }), co({ name: 'Tesla', apm_id: 'd', job: { status: 'to_apply', role: 'PM Intern' } })]
+    expect(jobsToAdd(jobs, companies, ['e']).map((j) => j.id)).toEqual(['a', 'c'])
+  })
+  it('a job posted today is P1 with Apply today; older ones get no step', () => {
+    const today = '2026-11-16'
+    expect(companyFromJob(job('t', 'Adobe', 'PM Intern', today), 'id', '', today)).toMatchObject({ priority: 1, next: 'Apply', next_on: today, posted: today, apm_id: 't', job: { status: 'to_apply', link: 'u/t' } })
+    expect(companyFromJob(job('o', 'Adobe'), 'id', '', today)).toMatchObject({ priority: null, next: null, next_on: null })
+  })
+})
+
+describe('companies: closed postings go last', () => {
+  it('a to-apply company whose deadline passed sorts after open ones', () => {
+    const co = (id: string, deadline: string): Company => ({ id, name: id, created_at: '', job: { status: 'to_apply', deadline } })
+    expect(sortCompanies([co('gone', '2026-10-01'), co('open', '2026-12-01')], '2026-11-16').map((c) => c.id)).toEqual(['open', 'gone'])
+  })
+})
+
+describe('companies: Canadian office and dead ends', () => {
+  const today = '2026-11-16'
+  const co = (name: string, extra: Partial<Company> = {}): Company => ({ id: name, name, created_at: '', ...extra })
+  it('knows which companies have a Canadian office', () => {
+    expect(['Microsoft', 'Procter & Gamble', 'Jane Street', 'Appian'].map(canadaOfficeOf)).toEqual(['yes', 'yes', 'no', 'unsure'])
+  })
+  it('removes only companies with no Canadian office and no open internship, never applied ones', () => {
+    expect(isDeadEnd(co('Jane Street', { job: { status: 'to_apply', deadline: '2026-11-15' } }), today)).toBe(true)
+    expect(isDeadEnd(co('Jane Street', { job: { status: 'to_apply', deadline: '2026-12-01' } }), today)).toBe(false)
+    expect(isDeadEnd(co('Roblox', { job: { status: 'applied', deadline: '2026-10-30' } }), today)).toBe(false)
+    expect(isDeadEnd(co('Roblox'), today)).toBe(true)
+    expect(isDeadEnd(co('Appian', { job: { status: 'to_apply', deadline: '2026-10-01' } }), today)).toBe(false)
+    expect(isDeadEnd(co('Microsoft', { job: { status: 'to_apply', deadline: '2026-10-01' } }), today)).toBe(false)
+    expect(isDeadEnd(co('Appian', { canada_office: 'no', job: { status: 'no' } }), today)).toBe(true)
+  })
+})
+
+describe('Monday car-company LinkedIn round', () => {
+  const base = (days?: string[]): Data => ({ appState: { settings: { car_connect_days: days, companies: [{ id: 'p', name: 'Porsche', industry: 'Racing & exotic cars', created_at: '' }, { id: 'g', name: 'GM', industry: 'Automotive', created_at: '' }, { id: 'a', name: 'Adobe', created_at: '' }] } } as any, targets: {}, quran: [], logs: [], focus: [], workouts: [], sets: [], habits: [], reviews: [] })
+  it('due Monday, carries over day by day until done that week', () => {
+    expect(dayPlan(base(), '2026-11-23').find((i) => i.key === 'car_connect')).toMatchObject({ done: false, sub: 'Every Monday · 1 companies', action: { kind: 'sheet', sheet: 'carConnect' } })
+    expect(dayPlan(base(), '2026-11-24').find((i) => i.key === 'car_connect')).toMatchObject({ done: false, sub: 'Missed Monday · 1 companies' })
+    expect(dayPlan(base(['2026-11-24']), '2026-11-24').find((i) => i.key === 'car_connect')!.done).toBe(true)
+    expect(dayPlan(base(['2026-11-24']), '2026-11-25').find((i) => i.key === 'car_connect')).toBeUndefined()
+    expect(dayPlan(base(['2026-11-23']), '2026-11-23').find((i) => i.key === 'car_connect')!.done).toBe(true)
+    expect(dayPlan(base(['2026-11-23']), '2026-11-30').find((i) => i.key === 'car_connect')!.done).toBe(false)
+  })
+})
+
+describe('French words of the day', () => {
+  const W = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `w${k}`, fr: `f${k}`, en: `e${k}`, added: '' }))
+  it('picks 5 in order and continues after the last one, wrapping', () => {
+    expect(pickWords(W(7))).toEqual(['w0', 'w1', 'w2', 'w3', 'w4'])
+    expect(pickWords(W(7), ['w0', 'w1', 'w2', 'w3', 'w4'])).toEqual(['w5', 'w6', 'w0', 'w1', 'w2'])
+    expect(pickWords(W(2))).toEqual(['w0', 'w1'])
+  })
+  it('keeps the same set all day, tops it up when words are added, new set next day', () => {
+    const d1 = todayWords(undefined, W(2), '2026-11-22')!
+    expect(d1.ids).toEqual(['w0', 'w1'])
+    expect(todayWords(d1, W(4), '2026-11-22')!.ids).toEqual(['w0', 'w1', 'w2', 'w3'])
+    expect(todayWords({ ...d1, done: true }, W(4), '2026-11-22')!.ids).toEqual(['w0', 'w1'])
+    expect(todayWords({ ...d1, done: true }, W(4), '2026-11-23')).toEqual({ day: '2026-11-23', ids: ['w2', 'w3', 'w0', 'w1'], done: false })
+    expect(todayWords(undefined, [], '2026-11-22')).toBeNull()
+  })
+  it('plan shows words and the Quran revision page, done once read', () => {
+    const base = (s: any): Data => ({ appState: { settings: s } as any, targets: {}, quran: [], logs: [], focus: [], workouts: [], sets: [], habits: [], reviews: [] })
+    const s = { vocab: W(3), quran_revision: { page: 4, surah: 2, juz: 1, since: '2026-11-22' } }
+    const p = dayPlan(base(s), '2026-11-22')
+    expect(p.find((i) => i.key === 'quran_revision')).toMatchObject({ sub: 'Page 4 · Al-Baqarah · Juz 1', done: false })
+    expect(p.find((i) => i.key === 'french_words')).toMatchObject({ done: false, sub: '3 words · 3 saved' })
+    const p2 = dayPlan(base({ ...s, quran_revision_days: ['2026-11-22'], vocab_daily: { day: '2026-11-22', ids: ['w0', 'w1', 'w2'], done: true } }), '2026-11-22')
+    expect(p2.find((i) => i.key === 'quran_revision')!.done).toBe(true)
+    expect(p2.find((i) => i.key === 'french_words')!.done).toBe(true)
+    expect(dayPlan(base({}), '2026-11-22').find((i) => i.key === 'french_words' || i.key === 'quran_revision')).toBeUndefined()
+  })
+})
+
+describe('kg dumbbells', () => {
+  it('moves old lb targets to real 2.5 kg dumbbells', () => {
+    expect(dumbbellKg(40)).toBe(17.5)
+    expect(dumbbellKg(45)).toBe(20)
+    expect(dumbbellKg(60)).toBe(27.5)
+    expect(dumbbellKg(25, true)).toBe(10)
+    expect(dumbbellKg(5)).toBe(2.5)
+    expect(fmtW(fromKg(17.5))).toBe('17.5 KG')
+    expect(fmtW(stepW(fromKg(17.5), 5, 1))).toBe('20 KG')
+    expect(fmtW(stepW(fromKg(5), 2.5, 1))).toBe('7.5 KG')
   })
 })

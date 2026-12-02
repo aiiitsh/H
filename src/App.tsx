@@ -5,7 +5,7 @@ import { demoMode, demoData } from './lib/demo'
 import { load, seedIfNeeded, set, useStore, get } from './lib/store'
 import { setErrorHandler, startQueue } from './lib/queue'
 import { toast } from './lib/toast'
-import { autoCloseStaleSession, backfillStudyOct24, redateProteinOct28, tagPriorities, focusBreak, focusResume, saveWeekPlan, startFocus } from './lib/actions'
+import { autoCloseStaleSession, backfillStudyOct24, redateProteinOct28, roundTargetsToKg, tagPriorities, focusBreak, focusResume, saveWeekPlan, startFocus } from './lib/actions'
 import { generateWeekPlan, planFor } from './lib/weekplan'
 import { localDate, weekStart } from './lib/time'
 import { GlowDefs, Toasts } from './components/ui'
@@ -24,14 +24,16 @@ import { Streak } from './screens/Streak'
 import { Review } from './screens/Review'
 import { Settings } from './screens/Settings'
 import { Life } from './screens/Life'
+import { Companies, FeedSync } from './screens/Companies'
 
-export type Route = 'home' | 'body' | 'learn' | 'work' | 'streak' | 'review' | 'life' | 'settings'
-const ROUTES: Route[] = ['home', 'body', 'learn', 'work', 'streak', 'review', 'life', 'settings']
+export type Route = 'home' | 'body' | 'learn' | 'work' | 'companies' | 'streak' | 'review' | 'life' | 'settings'
+const ROUTES: Route[] = ['home', 'body', 'learn', 'work', 'companies', 'streak', 'review', 'life', 'settings']
 const TABS: { r: Route; icon: string; label: string }[] = [
   { r: 'home', icon: 'tab-home', label: 'Home' },
   { r: 'body', icon: 'tab-body', label: 'Body' },
   { r: 'learn', icon: 'tab-learn', label: 'Learn' },
   { r: 'work', icon: 'tab-work', label: 'Work' },
+  { r: 'companies', icon: 'company', label: 'Companies' },
   { r: 'streak', icon: 'tab-streak', label: 'Streak' },
   { r: 'review', icon: 'tab-review', label: 'Review' },
   { r: 'life', icon: 'life', label: 'Life' },
@@ -125,7 +127,7 @@ function Shell() {
   const finished = useFinish((f) => !!f.summary)
   useShortcuts()
   useEffect(() => useSheet.setState({ open: null }), [route])
-  useEffect(() => { if (loaded && hasApp) { backfillStudyOct24(); redateProteinOct28(); tagPriorities() } }, [loaded, hasApp])
+  useEffect(() => { if (loaded && hasApp) { backfillStudyOct24(); redateProteinOct28(); tagPriorities(); roundTargetsToKg() } }, [loaded, hasApp])
 
   let screen
   if (!loaded || !hasApp) {
@@ -141,7 +143,7 @@ function Shell() {
     <div className="app">
       <GlowDefs />
       <nav className="sidebar" aria-label="Main">
-        <div className="brand">AHMED</div>
+        <div className="brand">H</div>
         {TABS.map((t) => <TabLink key={t.r} t={t} on={route === t.r} />)}
         <div style={{ flex: 1 }} />
         <TabLink t={{ r: 'settings', icon: 'gear', label: 'Settings' }} on={route === 'settings'} />
@@ -155,6 +157,7 @@ function Shell() {
       {loaded && hasApp && <StreakMilestone />}
       {loaded && hasApp && <DailySong />}
       <PomodoroTicker />
+      {loaded && hasApp && <FeedSync />}
       <Toasts />
     </div>
   )
@@ -162,12 +165,12 @@ function Shell() {
 
 const SCREENS: Record<Route, () => ReactNode> = {
   home: () => <Home />, body: () => <Body />, learn: () => <Learn />, work: () => <Work />,
-  streak: () => <Streak />, review: () => <Review />, life: () => <Life />, settings: () => <Settings />,
+  companies: () => <Companies />, streak: () => <Streak />, review: () => <Review />, life: () => <Life />, settings: () => <Settings />,
 }
 
 // ---------- native-feel navigation: slide transitions + swipe between tabs ----------
 
-const ORDER: Route[] = ['home', 'body', 'learn', 'work', 'streak', 'review', 'life']
+const ORDER: Route[] = ['home', 'body', 'learn', 'work', 'companies', 'streak', 'review', 'life']
 const rank = (r: Route) => (r === 'settings' ? 99 : ORDER.indexOf(r))
 type Layer = { r: Route; id: number; cls: string }
 
@@ -233,7 +236,7 @@ function TabLink({ t, on }: { t: { r: Route; icon: string; label: string }; on: 
   return (
     <a className={`tab${on ? ' on' : ''}`} href={`#/${t.r}`} aria-current={on ? 'page' : undefined} style={{ textDecoration: 'none' }}>
       <Icon name={t.icon} size={24} />
-      <span className="label">{t.label}</span>
+      <span className={`label${t.label.length > 7 ? ' long' : ''}`}>{t.label}</span>
     </a>
   )
 }
@@ -262,7 +265,7 @@ function useShortcuts() {
 function Splash({ inline }: { inline?: boolean }) {
   return (
     <div style={{ minHeight: inline ? '60vh' : '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="hero-word pulse-text">AHMED</div>
+      <div className="hero-word pulse-text">H</div>
     </div>
   )
 }
@@ -270,7 +273,7 @@ function Splash({ inline }: { inline?: boolean }) {
 function SetupNeeded() {
   return (
     <div className="main"><div className="screen"><div className="page"><div className="hero-light" />
-      <div className="hero-word">AHMED</div>
+      <div className="hero-word">H</div>
       <div className="panel stack">
         <div className="title">Connect Supabase</div>
         <p className="muted">Copy <span className="mono">.env.example</span> to <span className="mono">.env.local</span> and set

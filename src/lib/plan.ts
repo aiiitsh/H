@@ -1,3 +1,5 @@
+import { isRacing } from './companies'
+import { revisionLabel, todayWords, WORDS_PER_DAY } from './vocab'
 // The daily plan adapts to what you actually did: which training day is most overdue, what your
 // hikes, runs, squash and swims already worked, and when you need recovery.
 import { DAYS, DAY_ORDER, EX, GOALS, PROTEIN_G, SWIM } from '../data/program'
@@ -12,7 +14,7 @@ import type { PlanSlot } from './types'
 
 export type PlanAction =
   | { kind: 'session'; day: DayCode }
-  | { kind: 'sheet'; sheet: 'swim' | 'routine' | 'quran' | 'quranDaily' | 'french' | 'focus' | 'hike' | 'cardio' | 'protein' }
+  | { kind: 'sheet'; sheet: 'swim' | 'routine' | 'quran' | 'quranDaily' | 'french' | 'focus' | 'hike' | 'cardio' | 'protein' | 'carConnect' | 'words' | 'quranRevision' }
   | { kind: 'life' }
   | { kind: 'monthCheckin' }
 
@@ -208,14 +210,54 @@ export function dayPlan(data: Data, d = localDate()): PlanItem[] {
   })
 
   // Quran: a daily check-in, like protein. Any amount makes the day done.
+  // When a weekly revision page is set, reading it is the check-in, so this row is hidden (the revision row below covers it).
+  const hasRevision = !!data.appState?.settings?.quran_revision
   const q = logs.filter(isQuranCheckin)
   const streak = quranStreak(data.logs, d)
-  items.push({
+  if (!hasRevision) items.push({
     key: 'quran', icon: 'quran', title: 'Quran',
     sub: q.length ? `✓ ${q.map((l) => amountLabel(l.data.amount)).join(' + ')}${streak > 1 ? ` · ${streak}-day streak` : ''}`
       : `${QURAN_AMOUNTS.map(([, label]) => label.toLowerCase()).join(', ')}${streak ? ` · ${streak}-day streak` : ''}`,
     done: q.length > 0, action: { kind: 'sheet', sheet: 'quranDaily' },
   })
+
+  // Quran revision: this week's page, every day until he sets a new one.
+  const rev = data.appState?.settings?.quran_revision
+  if (rev) {
+    const read = !!data.appState?.settings?.quran_revision_days?.includes(d)
+    items.push({
+      key: 'quran_revision', icon: 'quran', title: 'Quran revision',
+      sub: `${read ? '✓ ' : ''}${revisionLabel(rev)}${streak > 1 ? ` · ${streak}-day streak` : ''}`,
+      done: read, action: { kind: 'sheet', sheet: 'quranRevision' },
+    })
+  }
+
+  // French words: 5 of his own words a day.
+  const vocab = data.appState?.settings?.vocab ?? []
+  const wd = todayWords(data.appState?.settings?.vocab_daily, vocab, d)
+  if (wd) {
+    items.push({
+      key: 'french_words', icon: 'french', title: 'French words', sub: wd.done ? `✓ ${wd.ids.length} words revised` : `${Math.min(WORDS_PER_DAY, vocab.length)} words · ${vocab.length} saved`,
+      done: wd.done, action: { kind: 'sheet', sheet: 'words' },
+    })
+  }
+
+  // LinkedIn round for the racing & exotic car companies: due Monday; if missed, it stays every day until done that week.
+  {
+    const days = data.appState?.settings?.car_connect_days ?? []
+    const ws = weekStart(d)
+    const doneThisWeek = days.some((x) => x >= ws && x <= d)
+    const doneToday = days.includes(d)
+    if (!doneThisWeek || doneToday) {
+      const cars = (data.appState?.settings?.companies ?? []).filter(isRacing).length
+      const late = daysBetween(ws, d)
+      items.push({
+        key: 'car_connect', icon: 'company', title: 'LinkedIn: racing & exotic car companies',
+        sub: doneToday ? '✓ Done this week' : late > 0 ? `Missed Monday · ${cars} companies` : `Every Monday · ${cars} companies`,
+        done: doneToday, action: { kind: 'sheet', sheet: 'carConnect' },
+      })
+    }
+  }
 
   // Sundays (reset day): read the whole life plan once a week.
   if (dow(d) === 0) {
