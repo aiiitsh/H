@@ -5,7 +5,7 @@ import { amountSummary, daysDone, planReadStatus, quranStreak } from './qurandai
 import { buildMonthText, buildText, targetLines } from './export'
 import { nextCard, today as dailyToday } from './songdaily'
 import { byCategory, byWhat, cleanTag } from './focustags'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { byIndustry, dueSteps, isDeadEnd, sortCompanies } from './companies'
 import { canadaOfficeOf } from '../data/canadaOffices'
 import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
@@ -13,7 +13,7 @@ import { bundleOf, shouldReload } from './update'
 import { goalRun, milestoneOf, pendingMilestone, weeksAndDays } from './streakgoal'
 import { POMO_ROUNDS, advancePomo, freshPomo, startBreak, startWork } from './pomodoro'
 import { progress } from './progression'
-import { addDays, localDate, weekStart, dow, hhmm, typedSpan, zonedIso, dayTimeIso } from './time'
+import { addDays, localDate, weekStart, dow, hhmm, typedSpan, zonedIso, dayTimeIso, setTimeConfig } from './time'
 import { habitStats, groupSets } from './stats'
 import { trainingPlan, swimTarget, proteinOn, dayPlan, tomorrowPreview } from './plan'
 import { cardioCredit } from './activity'
@@ -405,6 +405,27 @@ describe('the day runs 6 am → 6 am (Cairo)', () => {
     expect(dayTimeIso('2026-10-27', '09:00')).toBe('2026-10-27T06:00:00.000Z')
     const late = typedSpan('2026-10-27', '00:10', '01:00')
     expect([late.started_at, late.ended_at]).toEqual(['2026-10-27T21:10:00.000Z', '2026-10-27T22:00:00.000Z'])
+  })
+})
+
+describe('time zone and day start can be switched', () => {
+  afterEach(() => setTimeConfig())
+  it('Toronto with a 4 am start behaves like the original app day', () => {
+    setTimeConfig('America/Toronto', 4)
+    expect(localDate('2026-10-28T07:59:00Z')).toBe('2026-10-27') // 03:59 EDT
+    expect(localDate('2026-10-28T08:00:00Z')).toBe('2026-10-28') // 04:00 EDT
+    expect(zonedIso('2026-10-27', '09:30')).toBe('2026-10-27T13:30:00.000Z')
+    expect(dayTimeIso('2026-10-27', '00:30')).toBe('2026-10-28T04:30:00.000Z')
+  })
+  it('Cairo with a 7 am start moves the rollover', () => {
+    setTimeConfig('Africa/Cairo', 7)
+    expect(localDate('2026-12-02T04:30:00Z')).toBe('2026-12-01') // 06:30
+    expect(localDate('2026-12-02T05:00:00Z')).toBe('2026-12-02') // 07:00
+  })
+  it('unknown values fall back to Cairo at 6 am', () => {
+    setTimeConfig('Mars/Olympus', 99)
+    expect(localDate('2026-12-02T03:59:00Z')).toBe('2026-12-01')
+    expect(localDate('2026-12-02T04:00:00Z')).toBe('2026-12-02')
   })
 })
 

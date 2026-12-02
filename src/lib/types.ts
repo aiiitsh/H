@@ -109,6 +109,10 @@ export interface Settings {
   quran_revision_days?: string[]
   /** set once the targets were moved to real kg dumbbells (1 Dec 2026) */
   kg_targets_v1?: boolean
+  /** Time zone the app day follows ('Africa/Cairo' or 'America/Toronto'). Default Cairo. */
+  tz?: string
+  /** Hour the day starts at (4–7). Default 6. */
+  day_start_hour?: number
 }
 
 export interface VocabWord { id: string; fr: string; en: string; added: string }
