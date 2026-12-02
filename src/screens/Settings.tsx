@@ -8,12 +8,13 @@ import { MentorRules } from '../components/MentorRules'
 import { toast } from '../lib/toast'
 import { DeleteX, Label, Toggle } from '../components/ui'
 import { download } from './Review'
+import { TZ } from '../lib/time'
 
 const TABLES = ['app_state', 'exercise_targets', 'workouts', 'workout_sets', 'sleep_segments', 'sleep', 'focus_blocks', 'quran_juz', 'logs', 'habit_entries', 'weekly_reviews']
 
 /** Every table, oldest first. A table that errors (e.g. migration not run yet) is noted instead of failing the export. */
 async function collectAll() {
-  const out: Record<string, unknown> = { app: 'Ahmed OS', exported_at: new Date().toISOString(), timezone: 'America/Toronto' }
+  const out: Record<string, unknown> = { app: 'Ahmed OS', exported_at: new Date().toISOString(), timezone: TZ }
   const errors: Record<string, string> = {}
   for (const t of TABLES) {
     const { data, error } = await supabase.from(t).select('*').range(0, 49999)
@@ -112,7 +113,7 @@ export function Settings() {
 
       <section className="panel stack" style={{ gap: 8 }}>
         <Label>About</Label>
-        <p className="small">Ahmed OS · v0.2 · weights in lb · America/Toronto · weeks run Saturday → Friday.</p>
+        <p className="small">Ahmed OS · v0.2 · weights in lb · {TZ} · the day starts at 6 am · weeks run Monday → Sunday.</p>
         <p className="small muted">Not medical advice. See a physio for pain.</p>
         <Diagnostics />
       </section>
