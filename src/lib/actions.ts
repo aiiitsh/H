@@ -13,7 +13,8 @@ import { amountLabel, isQuranCheckin, type QuranAmount } from './qurandaily'
 import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
 import { isDeadEnd } from './companies'
 import { splitPriority } from './tasks'
-import type { ActiveSession, AppState, DayCode, Feel, FocusBlock, FocusTag, HabitEntry, LifePlan, LifeStep, Log, LogType, PlanSlot, Priority, QuranEvent, Company, StepState, Target, Task, WeekPlan, Workout, WorkoutSet } from './types'
+import { applySession } from './mentalmath'
+import type { ActiveSession, AppState, DayCode, Feel, FocusBlock, FocusTag, HabitEntry, LifePlan, LifeStep, Log, LogType, MathSession, PlanSlot, Priority, QuranEvent, Company, StepState, Target, Task, WeekPlan, Workout, WorkoutSet } from './types'
 
 // ---------- generic logs ----------
 
@@ -313,6 +314,11 @@ export function deleteWord(id: string) {
 /** Today's 5 words revised. */
 export function markWordsDone(t: { day: string; ids: string[] }) {
   patchSettings({ vocab_daily: { day: t.day, ids: t.ids, done: true } })
+}
+
+/** Save a finished mental math session and move up a stage after two passes. */
+export function recordMath(s: MathSession) {
+  patchSettings({ math_drill: applySession(get().appState?.settings?.math_drill, s) })
 }
 
 /** New Quran revision page for this week. */

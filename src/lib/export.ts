@@ -10,6 +10,7 @@ import { WEEKDAYS, planFor, slotStatus, slotText, unplanned } from './weekplan'
 import { doneBetween, dueLabel, isOpen, sortTasks } from './tasks'
 import { byCategory, byWhat, tagOf } from './focustags'
 import { lifeText } from './life'
+import { STAGES, sessionLine, sessionsBetween } from './mentalmath'
 import { JOB_STATUS, MITACS_STATUS, PULLS, byIndustry, labelOf, sortCompanies } from './companies'
 import { amountSummary, quranStreak } from './qurandaily'
 import { kgText } from './format'
@@ -176,6 +177,12 @@ export function buildText(data: Data, start: string): string {
   h('Quran daily check-in')
   L.push(`Done on ${w.quranCheckinDays}/7 days${w.quranCheckins.length ? `: ${amountSummary(w.quranCheckins)}` : ''}. Streak now: ${quranStreak(data.logs)} days.`)
   L.push(`Sunday "Read my full plan": ${w.planRead}.`)
+
+  h('Mental math (daily timed drill)')
+  const md = data.appState?.settings?.math_drill
+  const ms = sessionsBetween(md, w.start, w.end)
+  L.push(`Stage now: ${(md?.stage ?? 0) + 1}/${STAGES.length} ${STAGES[md?.stage ?? 0].name} (${md?.passes ?? 0} pass${md?.passes === 1 ? '' : 'es'} on it).`)
+  L.push(ms.length ? `${ms.length} session${ms.length === 1 ? '' : 's'} this week: ${ms.map((s) => `${fmtDay(s.day)} ${STAGES[s.stage]?.name} ${sessionLine(s)}${s.passed ? ' ✓' : ''}`).join('; ')}.` : 'No sessions this week.')
 
   h('Quran surahs & French (no targets)')
   L.push(w.quran.length ? w.quran.map((e) => `${fmtDay(e.local_date)} ${e.kind} ${surahLatin(e.surah)} (${e.surah})`).join('\n') : 'No surah entries.')

@@ -8,12 +8,14 @@ import type { SongDaily } from '../lib/types'
 import { CardLesson } from './SongCards'
 import { RevisionCard, WordsCard } from './DailyReview'
 import { usePendingMilestone } from './StreakMilestone'
+import { MathDrill } from './MathDrill'
+import { doneOn } from '../lib/mentalmath'
 import { Sheet } from './ui'
 
-type Step = 'song' | 'words' | 'quran'
-const TITLE: Record<Step, string> = { song: 'Line of the day', words: 'Words of the day', quran: 'Quran revision' }
+type Step = 'song' | 'words' | 'quran' | 'math'
+const TITLE: Record<Step, string> = { song: 'Line of the day', words: 'Words of the day', quran: 'Quran revision', math: 'Mental math' }
 
-/** What still needs doing today, in order: song card, 5 French words, this week's Quran page. */
+/** What still needs doing today, in order: song card, 5 French words, this week's Quran page, mental math. */
 function pending(): Step[] {
   const s = useStore.getState().appState?.settings
   const day = localDate()
@@ -23,6 +25,7 @@ function pending(): Step[] {
   const w = todayWords(s?.vocab_daily, s?.vocab ?? [], day)
   if (w && !w.done) out.push('words')
   if (s?.quran_revision && !s.quran_revision_days?.includes(day)) out.push('quran')
+  if (!doneOn(s?.math_drill, day)) out.push('math')
   return out
 }
 
@@ -61,7 +64,7 @@ export function DailySong() {
   // A streak congratulations comes first; this opens right after it's closed.
   if (busy || milestone || !step) return null
   const next = (from: Step) => {
-    const order: Step[] = ['song', 'words', 'quran']
+    const order: Step[] = ['song', 'words', 'quran', 'math']
     const rest = pending().filter((s) => order.indexOf(s) > order.indexOf(from))
     setStep(rest[0] ?? null)
   }
@@ -90,9 +93,10 @@ export function DailySong() {
       {step === 'quran' && (
         <div className="stack" style={{ gap: 10 }}>
           <RevisionCard onDone={() => next('quran')} />
-          <button className="btn" onClick={() => setStep(null)}>Later</button>
+          <button className="btn" onClick={() => next('quran')}>Later</button>
         </div>
       )}
+      {step === 'math' && <MathDrill onDone={() => setStep(null)} onLater={() => setStep(null)} />}
     </Sheet>
   )
 }
