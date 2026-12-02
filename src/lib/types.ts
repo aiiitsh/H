@@ -93,6 +93,10 @@ export interface Settings {
   life_plan?: LifePlan
   /** Daily French song card: which card is today's and whether it was read. */
   song_daily?: SongDaily
+  /** Time zone the app day follows ('Africa/Cairo' or 'America/Toronto'). Default Cairo. */
+  tz?: string
+  /** Hour the day starts at (4–7). Default 6. */
+  day_start_hour?: number
 }
 
 export interface LifeStep {

@@ -8,7 +8,7 @@ import { MentorRules } from '../components/MentorRules'
 import { toast } from '../lib/toast'
 import { DeleteX, Label, Toggle } from '../components/ui'
 import { download } from './Review'
-import { TZ } from '../lib/time'
+import { DEFAULT_START_HOUR, DEFAULT_TZ, START_HOURS, TZ, ZONES, setTimeConfig } from '../lib/time'
 
 const TABLES = ['app_state', 'exercise_targets', 'workouts', 'workout_sets', 'sleep_segments', 'sleep', 'focus_blocks', 'quran_juz', 'logs', 'habit_entries', 'weekly_reviews']
 
@@ -87,6 +87,29 @@ export function Settings() {
         </div>
       </section>
 
+      <section className="panel stack" style={{ gap: 14 }}>
+        <Label>Time zone</Label>
+        <div className="row between">
+          <span>Zone</span>
+          <div className="row" style={{ gap: 6 }}>
+            {ZONES.map((z) => (
+              <button key={z.id} className={`chip${(st.tz ?? DEFAULT_TZ) === z.id ? ' on' : ''}`}
+                onClick={() => { setTimeConfig(z.id, st.day_start_hour); patchSettings({ tz: z.id }) }}>{z.label}</button>
+            ))}
+          </div>
+        </div>
+        <div className="row between">
+          <span>Day starts at</span>
+          <div className="row" style={{ gap: 6 }}>
+            {START_HOURS.map((h) => (
+              <button key={h} className={`chip${(st.day_start_hour ?? DEFAULT_START_HOUR) === h ? ' on' : ''}`}
+                onClick={() => { setTimeConfig(st.tz, h); patchSettings({ day_start_hour: h }) }}>{h} am</button>
+            ))}
+          </div>
+        </div>
+        <p className="small muted">Anything logged before the start hour counts toward the day before. Saved days keep their dates; the new setting applies from now on.</p>
+      </section>
+
       <FocusCategories />
 
       <LifeData />
@@ -113,7 +136,7 @@ export function Settings() {
 
       <section className="panel stack" style={{ gap: 8 }}>
         <Label>About</Label>
-        <p className="small">Ahmed OS · v0.2 · weights in lb · {TZ} · the day starts at 6 am · weeks run Monday → Sunday.</p>
+        <p className="small">Ahmed OS · v0.2 · weights in lb · {TZ} · weeks run Monday → Sunday.</p>
         <p className="small muted">Not medical advice. See a physio for pain.</p>
         <Diagnostics />
       </section>

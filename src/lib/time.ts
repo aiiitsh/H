@@ -1,32 +1,56 @@
-// Every "day" is a Cairo day that runs 6 am → 6 am, so a late night still counts toward the day before.
+// Every "day" runs from a start hour (6 am by default) to the next, in one time zone (Cairo by default), so a
+// late night still counts toward the day before. Settings → Time zone can switch the zone and the start hour.
 // Weeks run Monday → Sunday.
-export const TZ = 'Africa/Cairo'
 
-const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
-const partsFmt = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', second: '2-digit',
-})
+export const ZONES = [
+  { id: 'Africa/Cairo', label: 'Cairo' },
+  { id: 'America/Toronto', label: 'Toronto' },
+] as const
+export const DEFAULT_TZ = 'Africa/Cairo'
+export const DEFAULT_START_HOUR = 6
+/** Hours the day may start at (3 am … 8 am). */
+export const START_HOURS = [4, 5, 6, 7] as const
 
-/** The day rolls over at 6 am: anything logged before that counts toward the day before. */
-export const DAY_START_MIN = 6 * 60
+/** The current zone and day start (minutes after midnight). Live bindings: setTimeConfig changes them. */
+export let TZ: string = DEFAULT_TZ
+export let DAY_START_MIN = DEFAULT_START_HOUR * 60
 
-/** The real calendar date in Cairo. */
+let dateFmt: Intl.DateTimeFormat
+let partsFmt: Intl.DateTimeFormat
+
+function buildFormatters() {
+  dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+  partsFmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  })
+}
+
+/** Switch the zone and the hour the day starts. Anything unknown falls back to the defaults. */
+export function setTimeConfig(tz?: string | null, startHour?: number | null) {
+  TZ = ZONES.some((z) => z.id === tz) ? (tz as string) : DEFAULT_TZ
+  const h = (START_HOURS as readonly number[]).includes(startHour as number) ? (startHour as number) : DEFAULT_START_HOUR
+  DAY_START_MIN = h * 60
+  buildFormatters()
+}
+buildFormatters()
+
+/** The real calendar date in the current zone. */
 const calendarDate = (at: Date | string | number) => dateFmt.format(new Date(at))
 
-/** The day ('YYYY-MM-DD') a timestamp counts toward: the Cairo date, minus one before 6 am. */
+/** The day ('YYYY-MM-DD') a timestamp counts toward: the calendar date in the zone, minus one before the day start. */
 export function localDate(at: Date | string | number = new Date()): string {
   const d = calendarDate(at)
   return localMinutes(at) < DAY_START_MIN ? addDays(d, -1) : d
 }
 
-/** Minutes since local midnight (0..1439) in Cairo. */
+/** Minutes since local midnight (0..1439) in the current zone. */
 export function localMinutes(at: Date | string | number = new Date()): number {
   const p = Object.fromEntries(partsFmt.formatToParts(new Date(at)).map((x) => [x.type, x.value]))
   return Number(p.hour) * 60 + Number(p.minute)
 }
 
-/** 'HH:MM' 24-hour, Cairo. */
+/** 'HH:MM' 24-hour, in the current zone. */
 export function hhmm(at: Date | string | number): string {
   return fmtClock(localMinutes(at))
 }
@@ -97,7 +121,7 @@ export const minutesBetween = (a: string | number | Date, b: string | number | D
 
 export const nowIso = () => new Date().toISOString()
 
-/** Cairo calendar date + 'HH:MM' → ISO timestamp (handles daylight saving). */
+/** Calendar date in the current zone + 'HH:MM' → ISO timestamp (handles daylight saving). */
 export function zonedIso(d: string, hm: string): string {
   const [h, m] = hm.split(':').map(Number)
   const want = toUTC(d) + (h * 60 + m) * 60000
@@ -106,13 +130,13 @@ export function zonedIso(d: string, hm: string): string {
   return new Date(t).toISOString()
 }
 
-const START_HM = fmtClock(DAY_START_MIN)
-/** Sort key for a typed time within a day: 06:00 first, 05:59 last. */
-const inDay = (hm: string) => (hm < START_HM ? '1' : '0') + hm
+const startHm = () => fmtClock(DAY_START_MIN)
+/** Sort key for a typed time within a day: the start hour first, one minute before it last. */
+const inDay = (hm: string) => (hm < startHm() ? '1' : '0') + hm
 
-/** A typed 'HH:MM' on day `d`: times after midnight (before 6 am) are that night, on the next calendar date. */
+/** A typed 'HH:MM' on day `d`: times after midnight (before the day start) are that night, on the next calendar date. */
 export function dayTimeIso(d: string, hm: string): string {
-  return zonedIso(hm < START_HM ? addDays(d, 1) : d, hm)
+  return zonedIso(hm < startHm() ? addDays(d, 1) : d, hm)
 }
 
 /** Typed start and end times on day `d`; an end at or before the start means it ran into the next day. */

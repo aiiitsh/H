@@ -5,7 +5,10 @@ import './styles/tokens.css'
 import './styles/app.css'
 import { startUpdateChecks } from './lib/update'
 import { get } from './lib/store'
+import { startTimeSync } from './lib/timesync'
 import { pendingCount } from './lib/queue'
+
+startTimeSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
