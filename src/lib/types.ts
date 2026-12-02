@@ -109,6 +109,8 @@ export interface Settings {
   quran_revision_days?: string[]
   /** set once the targets were moved to real kg dumbbells (1 Dec 2026) */
   kg_targets_v1?: boolean
+  /** Daily mental math drill: current stage, passes on it, and past sessions. */
+  math_drill?: MathDrill
   /** Time zone the app day follows ('Africa/Cairo' or 'America/Toronto'). Default Cairo. */
   tz?: string
   /** Hour the day starts at (4–7). Default 6. */
@@ -347,4 +349,29 @@ export interface SongDaily {
   key: string
   /** read = done for today; again / pending = show on every app open today */
   status: 'pending' | 'read' | 'again'
+}
+
+/** One finished mental math session. */
+export interface MathSession {
+  id: string
+  /** app day it was done */
+  day: string
+  /** stage index (see lib/mentalmath STAGES) */
+  stage: number
+  correct: number
+  total: number
+  /** time taken, milliseconds */
+  ms: number
+  /** seconds a passing session could take */
+  budget: number
+  passed: boolean
+  /** questions answered wrong, with the right answer */
+  missed?: { q: string; a: number }[]
+}
+
+export interface MathDrill {
+  stage: number
+  /** passing sessions on the current stage (two move you up) */
+  passes: number
+  history: MathSession[]
 }

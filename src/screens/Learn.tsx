@@ -5,28 +5,33 @@ import { fmtDay, weekStart } from '../lib/time'
 import { finishFrenchUnit, logFrench, setFrenchUnit } from '../lib/actions'
 import { FRENCH_ACTIVITIES, FRENCH_MINUTES } from '../data/program'
 import { SONGS } from '../data/songs'
-import { Label, Stepper } from '../components/ui'
+import { Label, Sheet, Stepper } from '../components/ui'
+import { MathDrill, MathPlan } from '../components/MathDrill'
 import { QuranBrowser, surahStatus } from '../components/Quran'
 import { Segmented } from '../components/QuickLog'
 import { SongCards } from '../components/SongCards'
 import { MyWords, RevisionCard } from '../components/DailyReview'
 
-type LearnPage = 'main' | 'songs'
+type LearnPage = 'main' | 'songs' | 'math'
 
-/** Learn sub-page from the hash: #/learn (Quran + French) or #/learn/songs. */
+/** Learn sub-page from the hash: #/learn (Quran + French), #/learn/songs or #/learn/math. */
 function useLearnPage(): [LearnPage, (p: LearnPage) => void] {
-  const parse = (): LearnPage => (location.hash.replace(/^#\/?/, '').split(/[/?]/)[1] === 'songs' ? 'songs' : 'main')
+  const parse = (): LearnPage => {
+    const sub = location.hash.replace(/^#\/?/, '').split(/[/?]/)[1]
+    return sub === 'songs' || sub === 'math' ? sub : 'main'
+  }
   const [p, setP] = useState(parse)
   useEffect(() => {
     const on = () => setP(parse())
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  return [p, (to) => { location.hash = to === 'songs' ? '#/learn/songs' : '#/learn' }]
+  return [p, (to) => { location.hash = to === 'main' ? '#/learn' : `#/learn/${to}` }]
 }
 
 export function Learn() {
   const [page, setPage] = useLearnPage()
+  const [practice, setPractice] = useState(false)
   return (
     <div className="page">
       <div className="hero-light" />
@@ -34,13 +39,16 @@ export function Learn() {
         <h1 className="hero-word" style={{ fontSize: 34 }}>LEARN</h1>
         <Label>No targets · every bit counts</Label>
       </header>
-      <Segmented value={page} options={[['main', 'Quran & French'], ['songs', 'French songs']]} onChange={setPage} />
-      {page === 'songs' ? <FrenchSongs /> : (
+      <Segmented value={page} options={[['main', 'Quran & French'], ['songs', 'French songs'], ['math', 'Math']]} onChange={setPage} />
+      {page === 'math' ? <MathPlan onPractice={() => setPractice(true)} /> : page === 'songs' ? <FrenchSongs /> : (
         <div className="cols c2">
           <Quran />
           <French />
         </div>
       )}
+      <Sheet open={practice} onClose={() => setPractice(false)} title="Mental math">
+        {practice && <MathDrill onDone={() => setPractice(false)} onLater={() => setPractice(false)} />}
+      </Sheet>
     </div>
   )
 }
