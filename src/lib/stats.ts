@@ -3,7 +3,7 @@ import type { Data } from './store'
 import type { Group, HabitEntry, Log, Workout, WorkoutSet, FocusBlock } from './types'
 import { cardioCredit } from './activity'
 import { isQuranCheckin, planReadStatus } from './qurandaily'
-import { addDays, daysBetween, dow, inWeek, localDate, minutesBetween, weekDays, weekStart } from './time'
+import { TZ, addDays, daysBetween, dow, inWeek, localDate, minutesBetween, weekDays, weekStart } from './time'
 
 // ---------- muscle credit ----------
 
@@ -256,7 +256,7 @@ export function focusCoach(w: WeekStats, prev: WeekStats): Insight[] {
     else if (r > a * 1.15) out.push({ bad: true, text: `Training days cost you focus (${Math.round(a)} vs ${Math.round(r)} min on rest days). Try training after your main focus block.` })
   }
   // Time of day of the longest blocks.
-  const hourOf = (iso: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', hourCycle: 'h23' }).format(new Date(iso)))
+  const hourOf = (iso: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' }).format(new Date(iso)))
   const top = [...blocks].sort((x, y) => minutesBetween(y.started_at, y.ended_at) - minutesBetween(x.started_at, x.ended_at)).slice(0, 3)
   const hrs = top.map((b) => hourOf(b.started_at))
   const avgH = Math.round(hrs.reduce((p, h) => p + h, 0) / hrs.length)

@@ -70,9 +70,9 @@ describe('time', () => {
     expect(weekStart('2026-11-02')).toBe('2026-11-02') // next Mon
     expect(dow(weekStart('2026-03-04'))).toBe(1)
   })
-  it('local date is Toronto, not UTC', () => {
-    // 2026-10-11 02:30 UTC = 2026-10-10 22:30 EDT
-    expect(localDate('2026-10-11T02:30:00Z')).toBe('2026-10-10')
+  it('local date is Cairo, not UTC', () => {
+    // 2026-12-02 03:30 UTC = 05:30 in Cairo (EET), before the 6 am rollover, so it still counts toward the 1st
+    expect(localDate('2026-12-02T03:30:00Z')).toBe('2026-12-01')
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 })
@@ -374,14 +374,14 @@ describe('daily song card', () => {
 })
 
 describe('typed focus times', () => {
-  it('turns a typed Toronto time into the right instant, on both sides of daylight saving', () => {
-    expect(zonedIso('2026-10-27', '09:30')).toBe('2026-10-27T13:30:00.000Z')
-    expect(zonedIso('2026-11-02', '09:30')).toBe('2026-11-02T14:30:00.000Z')
+  it('turns a typed Cairo time into the right instant, on both sides of daylight saving', () => {
+    expect(zonedIso('2026-10-27', '09:30')).toBe('2026-10-27T06:30:00.000Z') // EEST, UTC+3
+    expect(zonedIso('2026-11-02', '09:30')).toBe('2026-11-02T07:30:00.000Z') // EET, UTC+2
     expect(hhmm(zonedIso('2026-11-01', '23:05'))).toBe('23:05')
   })
   it('an end before the start runs past midnight, and still counts toward that day', () => {
     const s = typedSpan('2026-10-27', '23:30', '00:45')
-    expect(s.ended_at).toBe('2026-10-28T04:45:00.000Z')
+    expect(s.ended_at).toBe('2026-10-27T21:45:00.000Z')
     expect(localDate(s.ended_at)).toBe('2026-10-27')
     expect((Date.parse(s.ended_at) - Date.parse(s.started_at)) / 60000).toBe(75)
     const d = typedSpan('2026-10-27', '10:00', '11:20')
@@ -389,22 +389,22 @@ describe('typed focus times', () => {
   })
 })
 
-describe('the day runs 4 am → 4 am', () => {
+describe('the day runs 6 am → 6 am (Cairo)', () => {
   it('after midnight still counts toward the day before', () => {
-    expect(localDate('2026-10-28T04:00:00Z')).toBe('2026-10-27') // 00:00
-    expect(localDate('2026-10-28T07:59:00Z')).toBe('2026-10-27') // 03:59
-    expect(localDate('2026-10-28T08:00:00Z')).toBe('2026-10-28') // 04:00
-    expect(localDate('2026-10-28T03:59:00Z')).toBe('2026-10-27') // 23:59
+    expect(localDate('2026-10-27T21:00:00Z')).toBe('2026-10-27') // 00:00 on the 28th (EEST)
+    expect(localDate('2026-10-28T02:59:00Z')).toBe('2026-10-27') // 05:59
+    expect(localDate('2026-10-28T03:00:00Z')).toBe('2026-10-28') // 06:00
+    expect(localDate('2026-10-27T20:59:00Z')).toBe('2026-10-27') // 23:59
   })
   it('holds on the night the clocks go back', () => {
-    expect(localDate('2026-11-01T08:59:00Z')).toBe('2026-10-31') // 03:59 EST
-    expect(localDate('2026-11-01T09:00:00Z')).toBe('2026-11-01') // 04:00 EST
+    expect(localDate('2026-10-30T03:59:00Z')).toBe('2026-10-29') // 05:59 EET
+    expect(localDate('2026-10-30T04:00:00Z')).toBe('2026-10-30') // 06:00 EET
   })
   it('typed times after midnight land on that night', () => {
-    expect(dayTimeIso('2026-10-27', '00:30')).toBe('2026-10-28T04:30:00.000Z')
-    expect(dayTimeIso('2026-10-27', '09:00')).toBe('2026-10-27T13:00:00.000Z')
+    expect(dayTimeIso('2026-10-27', '00:30')).toBe('2026-10-27T21:30:00.000Z')
+    expect(dayTimeIso('2026-10-27', '09:00')).toBe('2026-10-27T06:00:00.000Z')
     const late = typedSpan('2026-10-27', '00:10', '01:00')
-    expect([late.started_at, late.ended_at]).toEqual(['2026-10-28T04:10:00.000Z', '2026-10-28T05:00:00.000Z'])
+    expect([late.started_at, late.ended_at]).toEqual(['2026-10-27T21:10:00.000Z', '2026-10-27T22:00:00.000Z'])
   })
 })
 

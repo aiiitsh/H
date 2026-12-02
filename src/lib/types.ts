@@ -337,7 +337,7 @@ export interface WeeklyReview {
 }
 
 export interface SongDaily {
-  /** app day (starts 4 am) the card belongs to */
+  /** app day (starts 6 am) the card belongs to */
   day: string
   /** card key: song id + French line */
   key: string

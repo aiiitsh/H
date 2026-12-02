@@ -1,6 +1,6 @@
-// Every "day" is a Toronto day that runs 4 am → 4 am, so a late night still counts toward the day before.
+// Every "day" is a Cairo day that runs 6 am → 6 am, so a late night still counts toward the day before.
 // Weeks run Monday → Sunday.
-export const TZ = 'America/Toronto'
+export const TZ = 'Africa/Cairo'
 
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
 const partsFmt = new Intl.DateTimeFormat('en-US', {
@@ -8,25 +8,25 @@ const partsFmt = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit', minute: '2-digit', second: '2-digit',
 })
 
-/** The day rolls over at 4 am: anything logged before that counts toward the day before. */
-export const DAY_START_MIN = 4 * 60
+/** The day rolls over at 6 am: anything logged before that counts toward the day before. */
+export const DAY_START_MIN = 6 * 60
 
-/** The real calendar date in Toronto. */
+/** The real calendar date in Cairo. */
 const calendarDate = (at: Date | string | number) => dateFmt.format(new Date(at))
 
-/** The day ('YYYY-MM-DD') a timestamp counts toward: the Toronto date, minus one before 4 am. */
+/** The day ('YYYY-MM-DD') a timestamp counts toward: the Cairo date, minus one before 6 am. */
 export function localDate(at: Date | string | number = new Date()): string {
   const d = calendarDate(at)
   return localMinutes(at) < DAY_START_MIN ? addDays(d, -1) : d
 }
 
-/** Minutes since local midnight (0..1439) in Toronto. */
+/** Minutes since local midnight (0..1439) in Cairo. */
 export function localMinutes(at: Date | string | number = new Date()): number {
   const p = Object.fromEntries(partsFmt.formatToParts(new Date(at)).map((x) => [x.type, x.value]))
   return Number(p.hour) * 60 + Number(p.minute)
 }
 
-/** 'HH:MM' 24-hour, Toronto. */
+/** 'HH:MM' 24-hour, Cairo. */
 export function hhmm(at: Date | string | number): string {
   return fmtClock(localMinutes(at))
 }
@@ -97,7 +97,7 @@ export const minutesBetween = (a: string | number | Date, b: string | number | D
 
 export const nowIso = () => new Date().toISOString()
 
-/** Toronto calendar date + 'HH:MM' → ISO timestamp (handles daylight saving). */
+/** Cairo calendar date + 'HH:MM' → ISO timestamp (handles daylight saving). */
 export function zonedIso(d: string, hm: string): string {
   const [h, m] = hm.split(':').map(Number)
   const want = toUTC(d) + (h * 60 + m) * 60000
@@ -107,10 +107,10 @@ export function zonedIso(d: string, hm: string): string {
 }
 
 const START_HM = fmtClock(DAY_START_MIN)
-/** Sort key for a typed time within a day: 04:00 first, 03:59 last. */
+/** Sort key for a typed time within a day: 06:00 first, 05:59 last. */
 const inDay = (hm: string) => (hm < START_HM ? '1' : '0') + hm
 
-/** A typed 'HH:MM' on day `d`: times after midnight (before 4 am) are that night, on the next calendar date. */
+/** A typed 'HH:MM' on day `d`: times after midnight (before 6 am) are that night, on the next calendar date. */
 export function dayTimeIso(d: string, hm: string): string {
   return zonedIso(hm < START_HM ? addDays(d, 1) : d, hm)
 }

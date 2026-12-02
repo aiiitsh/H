@@ -21,7 +21,7 @@ export function nextCard(lastKey: string | null | undefined, songs: Song[] = SON
 
 export const findCard = (key: string, songs: Song[] = SONGS) => queue(songs).find((c) => c.key === key) ?? null
 
-/** The app day (it starts at 4 am, see localDate). */
+/** The app day (it starts at 6 am, see localDate). */
 export const appDay = (now = Date.now()) => localDate(now)
 
 /** Today's state: a fresh card on a new day, otherwise what's saved. */
