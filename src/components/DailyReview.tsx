@@ -4,7 +4,7 @@ import { localDate } from '../lib/time'
 import { todayWords, revisionLabel } from '../lib/vocab'
 import { addWord, deleteWord, markRevisionRead, markWordsDone, setQuranRevision } from '../lib/actions'
 import { QuranPage, type QuranPageData } from './QuranPage'
-import { Label, Stepper } from './ui'
+import { Label } from './ui'
 
 /** Today's 5 French words, all on one card. */
 export function WordsCard({ onDone }: { onDone?: () => void }) {
@@ -29,39 +29,27 @@ export function WordsCard({ onDone }: { onDone?: () => void }) {
   )
 }
 
-/** This week's Quran revision page, shown as a real mushaf page: read it today, or change the page. */
+/** This week's Quran revision page, shown as a real mushaf page. Next / Previous move the revision page straight away. */
 export function RevisionCard({ onDone }: { onDone?: () => void }) {
   const r = useStore((s) => s.appState?.settings?.quran_revision)
   const read = useStore((s) => s.appState?.settings?.quran_revision_days)?.includes(localDate())
-  const [edit, setEdit] = useState(!r)
-  const [page, setPage] = useState(r?.page ?? 1)
+  const page = r?.page ?? 1
   // keep the surah and juz in the label in step with the page actually shown
   const sync = (d: QuranPageData) => {
     const a = d.ayahs[0]
-    if (r && a && (r.surah !== a.surah.number || r.juz !== a.juz)) setQuranRevision({ page: r.page, surah: a.surah.number, juz: a.juz }, r.since)
+    if (a && d.page === page && (r?.surah !== a.surah.number || r?.juz !== a.juz)) setQuranRevision({ page, surah: a.surah.number, juz: a.juz }, r?.since)
   }
-  if (edit) {
-    return (
-      <div className="stack" style={{ gap: 14 }}>
-        <Label>Revision page for this week</Label>
-        <Stepper value={`PAGE ${page}`} onMinus={() => setPage(Math.max(1, page - 1))} onPlus={() => setPage(Math.min(604, page + 1))} />
-        <input className="field" type="number" inputMode="numeric" min={1} max={604} value={page} aria-label="Page number"
-          onChange={(e) => setPage(Math.max(1, Math.min(604, Number(e.target.value) || 1)))} />
-        <QuranPage page={page} />
-        <div className="grid2">
-          {r && <button className="btn btn-big" onClick={() => { setPage(r.page); setEdit(false) }}>Cancel</button>}
-          <button className="btn btn-big btn-filled" onClick={() => { setQuranRevision({ page, surah: null, juz: null }); setEdit(false) }}>Save page {page}</button>
-        </div>
-      </div>
-    )
-  }
+  const go = (p: number) => setQuranRevision({ page: Math.max(1, Math.min(604, p)), surah: null, juz: null })
   return (
     <div className="stack" style={{ gap: 12 }}>
-      <Label>Revise this week · {r && revisionLabel(r)}</Label>
-      {r && <QuranPage page={r.page} onLoaded={sync} />}
+      <Label>Revise this week · {r ? revisionLabel(r) : `Page ${page}`}</Label>
+      <QuranPage page={page} onLoaded={sync} />
       {read ? <div className="small muted" style={{ textAlign: 'center' }}>✓ Read today</div>
-        : <button className="btn btn-big btn-filled" onClick={() => { markRevisionRead(); onDone?.() }}>Read</button>}
-      <button className="btn" onClick={() => { setPage(r?.page ?? 1); setEdit(true) }}>New page for this week</button>
+        : <button className="btn btn-big btn-filled" onClick={() => { if (!r) go(page); markRevisionRead(); onDone?.() }}>Read</button>}
+      <div className="grid2">
+        <button className="btn" onClick={() => go(page - 1)} disabled={page <= 1}>← Previous page</button>
+        <button className="btn" onClick={() => go(page + 1)} disabled={page >= 604}>Next page →</button>
+      </div>
     </div>
   )
 }

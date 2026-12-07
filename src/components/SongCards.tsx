@@ -71,6 +71,7 @@ export function CardFaces({ song, card }: { song: Song; card: SongCard }) {
   return (
     <>
       <div className="flash-face front">
+        <div className="strong small">♪ {song.title} · {song.artist}</div>
         <Label>Français</Label>
         <div className="flash-fr">{card.fr}</div>
         <span className="label dim">Tap to flip</span>
@@ -87,10 +88,10 @@ export function CardFaces({ song, card }: { song: Song; card: SongCard }) {
 export function CardLesson({ song, card }: { song: Song; card: SongCard }) {
   return (
     <div className="flash-lesson">
+      <div className="strong">♪ {song.title} · {song.artist}</div>
       <Label>Français</Label>
       <div className="flash-fr">{card.fr}</div>
       <Lesson card={card} />
-      <div className="label dim mono">♪ {song.title} · {song.artist}</div>
     </div>
   )
 }
