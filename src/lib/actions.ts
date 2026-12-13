@@ -8,6 +8,7 @@ import { progress } from './progression'
 import { restAfterSet, restBetween, unlockAudio } from './rest'
 import { surahLatin } from '../data/surahs'
 import { swimTarget } from './plan'
+import { isAway } from './away'
 import { cleanTag, tagLabel } from './focustags'
 import { amountLabel, isQuranCheckin, type QuranAmount } from './qurandaily'
 import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
@@ -407,7 +408,9 @@ export function startSession(day: DayCode, skip: string[] = [], note?: string) {
   if (!app) return
   if (app.active_session) return
   unlockAudio()
-  const steps: StepState[] = DAYS[day].keys.filter((k) => !skip.includes(k)).map((key) => {
+  // The cardio finisher is only for the Egypt trip (he walks much less there).
+  const drop = isAway(get()) ? skip : [...skip, 'cardio_finish']
+  const steps: StepState[] = DAYS[day].keys.filter((k) => !drop.includes(k)).map((key) => {
     const t = get().targets[key]
     const e = EX[key]
     return { key, weight: e.kind === 'weighted' ? t?.weight_lb ?? e.start : null, reps: t?.reps ?? e.lo, setsDone: 0 }

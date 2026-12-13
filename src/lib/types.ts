@@ -70,6 +70,8 @@ export interface Settings {
   month_checkins?: string[]
   /** daily protein target, grams */
   protein_g?: number
+  /** last local date of a trip away from Canada (Egypt mode, see lib/away.ts) */
+  away_until?: string
   show_streak_in_review?: boolean
   french_level?: string
   swim?: SwimPlan

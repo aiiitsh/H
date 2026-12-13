@@ -62,7 +62,11 @@ export function Home() {
 function WeekPanel() {
   const data = useStore()
   const w = useMemo(() => weekStats(data, weekStart()), [data])
-  const meters = [
+  // Egypt trip: gym is optional (no 4-a-week target) and protein isn't counted.
+  const meters: { k: string; v: string; p?: number }[] = w.away ? [
+    { k: 'TRAIN', v: `${w.workouts.length} session${w.workouts.length === 1 ? '' : 's'}` },
+    { k: 'FOCUS', v: fmtDur(w.fo.total), p: w.fo.total / 60 / GOALS.focusHours },
+  ] : [
     { k: 'TRAIN', v: `${w.workouts.length}/${GOALS.sessions}`, p: w.workouts.length / GOALS.sessions },
     { k: 'FOCUS', v: fmtDur(w.fo.total), p: w.fo.total / 60 / GOALS.focusHours },
     { k: 'PROTEIN', v: `${w.proteinDays}/7`, p: w.proteinDays / GOALS.proteinDays },
@@ -77,7 +81,7 @@ function WeekPanel() {
         {meters.map((m) => (
           <div key={m.k} className="stack" style={{ gap: 5 }}>
             <div className="row between"><Label>{m.k}</Label><span className="mono small strong">{m.v}</span></div>
-            <Bar value={Math.min(1, m.p)} max={1} thin />
+            {m.p != null && <Bar value={Math.min(1, m.p)} max={1} thin />}
           </div>
         ))}
       </div>

@@ -101,6 +101,8 @@ export async function load(force = false) {
     // A save started while this was loading: this data may predate it, so don't show it. Try again shortly.
     if (writeCount() !== seq) { retry = true; return }
     if (pendingCount() > 0 && !force) return
+    // No app row back while we already have one: the login wasn't accepted (e.g. not refreshed yet). Keep what's shown.
+    if (!app.length && get().appState) throw new Error('Not signed in on the server yet')
     const wIds = new Set(workouts.map((w) => w.id))
     const num = (v: any) => (v == null ? null : Number(v))
     // Rows saved before migration 003 still carry kilograms.

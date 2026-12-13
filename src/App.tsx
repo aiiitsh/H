@@ -8,6 +8,8 @@ import { toast } from './lib/toast'
 import { autoCloseStaleSession, backfillStudyOct24, redateProteinOct28, roundTargetsToKg, tagPriorities, focusBreak, focusResume, saveWeekPlan, startFocus } from './lib/actions'
 import { generateWeekPlan, planFor } from './lib/weekplan'
 import { localDate, weekStart } from './lib/time'
+import { isAway } from './lib/away'
+import { readSnapshot, startSnapshots, storedUser } from './lib/offline'
 import { GlowDefs, Toasts } from './components/ui'
 import { Icon } from './components/Icon'
 import { DailySong } from './components/DailySong'
@@ -65,21 +67,34 @@ function Demo() {
 
 function Live() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  // Offline for a while: the login can't be refreshed, but the phone still has it. Open the saved data.
+  const [offlineUser, setOfflineUser] = useState<{ id: string; email: string | null } | null>(null)
 
   useEffect(() => {
     if (!configured) return
     setErrorHandler((m) => toast(m, undefined, 'error'))
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => sub.subscription.unsubscribe()
+    const check = () => supabase.auth.getSession().then(({ data }) => {
+      if (data.session) { setOfflineUser(null); setSession(data.session) } else { setOfflineUser(storedUser()); setSession(null) }
+    })
+    void check()
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (s) { setOfflineUser(null); setSession(s) } else if (e === 'SIGNED_OUT') { setOfflineUser(null); setSession(null) }
+    })
+    // Back online: refresh the login (the saved data is already on screen).
+    window.addEventListener('online', check)
+    return () => { sub.subscription.unsubscribe(); window.removeEventListener('online', check) }
   }, [])
 
-  const userId = session?.user.id ?? null
+  const userId = session?.user.id ?? offlineUser?.id ?? null
   useEffect(() => {
     if (!userId) return
     let cancelled = false
-    set({ userId, email: session?.user.email ?? null, loaded: false })
+    set({ userId, email: session?.user.email ?? offlineUser?.email ?? null, loaded: false })
+    startSnapshots()
     ;(async () => {
+      // Show the copy saved on the phone at once; the server data replaces it when it arrives.
+      const snap = await readSnapshot(userId)
+      if (snap?.appState && !cancelled && !get().loaded) set({ ...snap, loaded: true })
       try {
         await seedIfNeeded(userId)
       } catch (e: any) {
@@ -89,7 +104,7 @@ function Live() {
       autoCloseStaleSession()
       // Make this week's plan (Monday → Sunday) automatically if there isn't one.
       const today = localDate()
-      if (get().appState && !planFor(get(), weekStart(today))) {
+      if (get().appState && !isAway(get(), today) && !planFor(get(), weekStart(today))) {
         saveWeekPlan(generateWeekPlan(get(), weekStart(today)))
       }
       startQueue()
@@ -101,12 +116,14 @@ function Live() {
     const channel = supabase.channel('ahmed-os').on('postgres_changes', { event: '*', schema: 'public' }, soon).subscribe()
     const vis = () => document.visibilityState === 'visible' && soon()
     window.addEventListener('focus', soon)
+    window.addEventListener('online', soon)
     document.addEventListener('visibilitychange', vis)
     const poll = window.setInterval(() => document.visibilityState === 'visible' && void load(), 60000)
     return () => {
       cancelled = true
       void supabase.removeChannel(channel)
       window.removeEventListener('focus', soon)
+      window.removeEventListener('online', soon)
       document.removeEventListener('visibilitychange', vis)
       window.clearInterval(poll)
     }
@@ -114,7 +131,7 @@ function Live() {
 
   if (!configured) return <SetupNeeded />
   if (session === undefined) return <Splash />
-  if (!session) return <><GlowDefs /><Login /><Toasts /></>
+  if (!session && !offlineUser) return <><GlowDefs /><Login /><Toasts /></>
   return <Shell />
 }
 

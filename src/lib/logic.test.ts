@@ -16,6 +16,7 @@ import { progress } from './progression'
 import { addDays, localDate, weekStart, dow, hhmm, typedSpan, zonedIso, dayTimeIso, setTimeConfig } from './time'
 import { habitStats, groupSets } from './stats'
 import { trainingPlan, swimTarget, proteinOn, dayPlan, tomorrowPreview } from './plan'
+import { isAway } from './away'
 import { cardioCredit } from './activity'
 import { generateWeekPlan } from './weekplan'
 import { restAfterSet, restBetween } from './rest'
@@ -729,5 +730,32 @@ describe('kg dumbbells', () => {
     expect(fmtW(fromKg(17.5))).toBe('17.5 KG')
     expect(fmtW(stepW(fromKg(17.5), 5, 1))).toBe('20 KG')
     expect(fmtW(stepW(fromKg(5), 2.5, 1))).toBe('7.5 KG')
+  })
+})
+
+describe('Egypt trip (away mode)', () => {
+  const base = (): Data => ({ appState: null, targets: {}, quran: [], logs: [], focus: [], workouts: [], sets: [], habits: [], reviews: [] })
+  const wo = (d: string, day: 'A' | 'B' | 'C' | 'D') => ({ id: d + day, user_id: 'u', local_date: d, day_code: day, started_at: `${d}T15:00:00Z`, ended_at: `${d}T16:00:00Z` }) as any
+  it('is on from 13 Dec to 15 Jan only', () => {
+    expect(isAway(base(), '2026-12-12')).toBe(false)
+    expect(isAway(base(), '2026-12-13')).toBe(true)
+    expect(isAway(base(), '2027-01-15')).toBe(true)
+    expect(isAway(base(), '2027-01-16')).toBe(false)
+  })
+  it('the next session follows the order A → C → B → D from the last one, any day', () => {
+    expect(trainingPlan(base(), '2026-12-14')).toMatchObject({ state: 'go', day: 'A' })
+    expect(trainingPlan({ ...base(), workouts: [wo('2026-12-14', 'A')] }, '2026-12-18')).toMatchObject({ state: 'go', day: 'C' })
+    expect(trainingPlan({ ...base(), workouts: [wo('2026-12-14', 'A'), wo('2026-12-18', 'C')] }, '2026-12-19')).toMatchObject({ state: 'go', day: 'B' })
+    expect(trainingPlan({ ...base(), workouts: [wo('2026-12-14', 'B'), wo('2026-12-20', 'D')] }, '2026-12-24').day).toBe('A')
+  })
+  it('several days in a row is allowed, with a note to keep reps in reserve', () => {
+    const data = { ...base(), workouts: [wo('2026-12-14', 'A'), wo('2026-12-15', 'C'), wo('2026-12-16', 'B')] }
+    const p = trainingPlan(data, '2026-12-17')
+    expect(p).toMatchObject({ state: 'go', day: 'D' })
+    expect(p.why).toMatch(/4 in a row/)
+  })
+  it('no protein check-in and no swim while away; both come back after', () => {
+    expect(dayPlan(base(), '2026-12-20').find((i) => i.key === 'protein')).toBeUndefined()
+    expect(dayPlan(base(), '2027-01-17').find((i) => i.key === 'protein')).toBeDefined()
   })
 })

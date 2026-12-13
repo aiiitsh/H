@@ -6,6 +6,7 @@ import { focusCoach, habitStats, insights, weekStats, type WeekStats } from './s
 import { TZ, addDays, daysBetween, fmtDay, fmtDur, hhmm, localDate, minutesBetween, weekStart } from './time'
 import { describeLog } from './describe'
 import { proteinGoal, swimTarget } from './plan'
+import { awayUntil, isAway } from './away'
 import { WEEKDAYS, planFor, slotStatus, slotText, unplanned } from './weekplan'
 import { doneBetween, dueLabel, isOpen, sortTasks } from './tasks'
 import { byCategory, byWhat, tagOf } from './focustags'
@@ -226,6 +227,7 @@ export function buildMonthText(data: Data, today = localDate()): string {
   L.push(`H · MONTH ${fmtDay(starts[0])} → ${fmtDay(addDays(cur, -1))} + this week so far (Mon–Sun weeks, ${TZ}, weights in kg)`)
   L.push('Please compare my last full week with the weeks before it, point out trends (good and bad), and help me plan the coming week Mon–Sun: gym days (A/C/B/D), swim and rest, weights to raise or lower, APT/posture work (no glute growth), 3 concrete tips to focus longer, and how my focus time splits across categories (Afflo, Study, Planning, Farq…) and what to shift to be more productive.')
   L.push(`Program: Mon A = pull + arms (muscle-up), Tue C = legs, core + knees, Thu B = push + arms (planche), Sat D = size day, Sun slow swim, Wed/Fri rest. Goals: 4 sessions, arms 12–20 sets, protein ${proteinGoal(data)} g on 5+ days, focus 15 h.`)
+  if (isAway(data)) L.push(`Egypt trip until ${awayUntil(data)}: no week plan or swim, gym optional in the order A → C → B → D from the last session, 15–20 min easy cardio after each session, protein not tracked (eat more + creatine).`)
 
   // Week by week table
   h('Week by week (oldest → newest)')

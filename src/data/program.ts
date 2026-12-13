@@ -65,8 +65,8 @@ export const EXERCISES: Exercise[] = [
     credit: { push: 3, arms: 1 }, note: 'Lean forward a little, go down until a stretch in the chest, shoulders away from the ears. Chest size through a full stretch.', icon: 'dumbbell', rest: 90 },
   { key: 'db_hammer', name: 'Hammer curl', short: 'Hammer curl', kind: 'weighted', days: ['B'], sets: 3, lo: 10, hi: 12, start: 20, step: 5, swap: 'Rope hammer curl',
     credit: { arms: 3 }, note: 'Neutral grip, slow down.', icon: 'hammer', rest: 75 },
-  { key: 'db_lateral', name: 'Dumbbell lateral raise', short: 'Lateral raise', kind: 'weighted', days: ['B'], sets: 3, lo: 12, hi: 15, start: 12.5, step: 2.5, swap: 'Cable lateral raise',
-    credit: { shoulders: 3 }, note: 'Lead with elbows, slight lean. Do not shrug.', icon: 'lateral', rest: 60 },
+  { key: 'db_lateral', name: 'Dumbbell lateral raise', short: 'Lateral raise', kind: 'weighted', days: ['B', 'D'], sets: 3, lo: 12, hi: 15, start: 12.5, step: 2.5, swap: 'Cable lateral raise',
+    credit: { shoulders: 3 }, note: 'Lead with elbows, slight lean. Do not shrug. Twice a week (B + D): wider shoulders are the top of the V shape.', icon: 'lateral', rest: 60 },
   { key: 'neck_curl_ext', name: 'Neck curl + extension (light plate)', short: 'Neck curl + extension', kind: 'weighted', days: ['B', 'D'], sets: 2, lo: 15, hi: 20, start: 10, step: 2.5, swap: 'Neck harness',
     credit: { neck: 2 }, note: 'Very light, slow, no pain. Skip it today if the neck hurts more than usual.', icon: 'neck', rest: 60 },
   { key: 'hanging_knee_raise', name: 'Hanging knee raise', short: 'Knee raise', kind: 'bodyweight', days: ['B'], sets: 3, lo: 8, hi: 15, start: null, step: 1, swap: "Captain's chair knee raise",
@@ -100,10 +100,19 @@ export const EXERCISES: Exercise[] = [
     credit: { arms: 3 }, note: 'Elbows pinned to your sides, full lockout.', icon: 'ohtriceps', rest: 60 },
   { key: 'db_reardelt', name: 'Dumbbell rear-delt fly', short: 'Rear-delt fly', kind: 'weighted', days: ['D'], sets: 2, lo: 12, hi: 15, start: 10, step: 2.5, swap: 'Cable face pull',
     credit: { shoulders: 2 }, note: 'Chest down, pull wide. Good for posture.', icon: 'reardelt', rest: 60 },
-  { key: 'dead_bug', name: 'Dead bug (each side)', short: 'Dead bug', kind: 'bodyweight', days: ['D'], sets: 3, lo: 8, hi: 12, start: null, step: 1,
-    credit: { core: 3 }, note: 'Lower back glued to the floor. Slow, breathe out as you reach.', icon: 'deadbug', rest: 45 },
+  { key: 'ab_crunch_machine', name: 'Abdominal crunch machine', short: 'Crunch machine', kind: 'weighted', days: ['D'], sets: 3, lo: 10, hi: 15, start: 55.116, step: 10, swap: 'Kneeling cable crunch',
+    credit: { core: 3 }, note: 'Curl your ribs down toward your pelvis (round the spine), breathe out hard, 2 s squeeze. Do not pull with the arms or yank with the hips. Load is what grows the abs; the reverse crunch and dead bug still do the pelvic-tilt work.', icon: 'kneeraise', rest: 60 },
+  // Every session in Egypt: easy cardio before the cool-down (he walks much less there). Left out in Canada.
+  { key: 'cardio_finish', name: 'Easy cardio: incline walk (or bike)', short: 'Cardio', kind: 'prep', days: ['A', 'B', 'C', 'D'], sets: 0, lo: 0, hi: 0, start: null, step: 0, credit: {},
+    note: 'Easy pace: you can talk in full sentences. Low-intensity cardio after lifting does not slow muscle growth. The incline walk keeps your hips opening behind you, the opposite of sitting, which helps the tight hip flexors behind your pelvic tilt.', icon: 'run',
+    moves: [
+      { name: 'Treadmill walk, incline 3–6 %, 5–6 km/h, tall chest, short steps, no holding the rails', dose: '15–20 min' },
+      { name: 'Or: bike, easy, seat high enough that the knee is almost straight at the bottom', dose: '15–20 min' },
+    ] },
 
   // ---- no longer in the program (kept so old history still reads) ----
+  { key: 'dead_bug', name: 'Dead bug (each side)', short: 'Dead bug', kind: 'bodyweight', days: [], sets: 3, lo: 8, hi: 12, start: null, step: 1,
+    credit: { core: 3 }, note: 'Lower back glued to the floor. Slow, breathe out as you reach. Now one set in the Day D warm-up.', icon: 'deadbug', rest: 45, retired: true },
   { key: 'side_plank', name: 'Side plank (each side)', short: 'Side plank', kind: 'timed', days: [], sets: 3, lo: 30, hi: 60, start: null, step: 5,
     credit: { core: 3 }, note: 'Straight line, hips high.', icon: 'sideplank', rest: 45, retired: true },
   { key: 'hip_thrust_machine', name: 'Hip thrust machine', short: 'Hip thrust', kind: 'weighted', days: [], sets: 2, lo: 10, hi: 10, start: 90, step: 10, swap: 'Glute bridge',
@@ -177,6 +186,7 @@ export const EXERCISES: Exercise[] = [
       { name: 'Deep squat hold, heels down, knees pushed out over your toes', dose: '30 s' },
       { name: 'Short-foot drill: lift the arch, toes flat (extra set on the left)', dose: '5 × 5 s each foot' },
       { name: 'Single-leg balance, barefoot, knee over 2nd toe', dose: '30 s each leg' },
+      { name: 'Dead bug, lower back glued to the floor', dose: '8 each side' },
     ] },
   { key: 'cooldown_D', name: 'Cool-down: hip flexors, hamstrings, chest, lats, traps', short: 'Cool-down', kind: 'prep', days: ['D'], sets: 0, lo: 0, hi: 0, start: null, step: 0, credit: {},
     note: 'Static holds, slow breathing.', icon: 'cheststretch', stretchWhich: 'chest',
@@ -196,16 +206,16 @@ export const EX: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((e)
 
 export const DAYS: Record<DayCode, { name: string; sub: string; keys: string[] }> = {
   A: { name: 'Pull + Arms', sub: 'About 60 min · warm-up · Thenx muscle-up · row · curls · triceps · face pulls · core · cool-down',
-    keys: ['warmup_A', 'skill_muscleup', 'db_row', 'incline_curl', 'db_oh_triceps', 'face_pull', 'hollow_hold', 'cooldown_A'] },
+    keys: ['warmup_A', 'skill_muscleup', 'db_row', 'incline_curl', 'db_oh_triceps', 'face_pull', 'hollow_hold', 'cardio_finish', 'cooldown_A'] },
   B: { name: 'Push + Arms', sub: 'About 60 min · warm-up · Thenx planche · dips · hammer curls · laterals · neck · core · cool-down',
-    keys: ['warmup_B', 'skill_planche', 'dips', 'db_hammer', 'db_lateral', 'neck_curl_ext', 'hanging_knee_raise', 'cooldown_B'] },
+    keys: ['warmup_B', 'skill_planche', 'dips', 'db_hammer', 'db_lateral', 'neck_curl_ext', 'hanging_knee_raise', 'cardio_finish', 'cooldown_B'] },
   C: { name: 'Legs, Core + Knees', sub: 'About 55 min · knee & foot warm-up · quads · hamstrings · inner thighs · lower abs · carries · cool-down. No glute loading.',
-    keys: ['warmup_C', 'leg_ext', 'step_down', 'leg_curl', 'copenhagen', 'reverse_crunch', 'suitcase_carry', 'cooldown_C'] },
-  D: { name: 'Size Day', sub: 'About 60 min · no skill · incline press · pull-ups · rows · arms · rear delts · neck · core',
-    keys: ['warmup_D', 'incline_db_press', 'pullup', 'cs_row', 'db_curl', 'triceps_pushdown', 'db_reardelt', 'neck_curl_ext', 'dead_bug', 'cooldown_D'] },
+    keys: ['warmup_C', 'leg_ext', 'step_down', 'leg_curl', 'copenhagen', 'reverse_crunch', 'suitcase_carry', 'cardio_finish', 'cooldown_C'] },
+  D: { name: 'Size Day', sub: 'About 65 min · no skill · incline press · pull-ups · rows · arms · rear delts · laterals · neck · crunch machine',
+    keys: ['warmup_D', 'incline_db_press', 'pullup', 'cs_row', 'db_curl', 'triceps_pushdown', 'db_reardelt', 'db_lateral', 'neck_curl_ext', 'ab_crunch_machine', 'cardio_finish', 'cooldown_D'] },
 }
 
-/** Training order through the week: Mon A → Tue C → Thu B → Sat D. */
+/** Training order: A → C → B → D → A … Legs (C) sit between the two arm days (A, B), so arms always get 48 h+. */
 export const DAY_ORDER: DayCode[] = ['A', 'C', 'B', 'D']
 export const nextDay = (d: DayCode): DayCode => DAY_ORDER[(DAY_ORDER.indexOf(d) + 1) % DAY_ORDER.length]
 

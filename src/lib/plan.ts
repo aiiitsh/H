@@ -2,7 +2,8 @@ import { isRacing } from './companies'
 import { revisionLabel, todayWords, WORDS_PER_DAY } from './vocab'
 // The daily plan adapts to what you actually did: which training day is most overdue, what your
 // hikes, runs, squash and swims already worked, and when you need recovery.
-import { DAYS, DAY_ORDER, EX, GOALS, PROTEIN_G, SWIM } from '../data/program'
+import { DAYS, DAY_ORDER, EX, GOALS, PROTEIN_G, SWIM, nextDay } from '../data/program'
+import { isAway } from './away'
 import type { Data } from './store'
 import type { DayCode, Log } from './types'
 import { addDays, daysBetween, dow, localDate, weekStart } from './time'
@@ -127,6 +128,7 @@ export function trainingPlan(data: Data, d = localDate()): TrainingPlan {
 
   const legs = legsTired(data, addDays(d, -1))
   const blocked = (c: DayCode) => c === 'C' && !!legs
+  if (isAway(data, d)) return awayPlan(data, d, before, legs)
   const rest = restReason(data, d)
   const slot = slotOn(data, d)
 
@@ -168,12 +170,35 @@ export function trainingPlan(data: Data, d = localDate()): TrainingPlan {
   return { state: 'go', day: pick.code, why, skip, note, slot }
 }
 
+/**
+ * Egypt trip: no fixed days. Training is optional; the next session is simply the next day in the order
+ * A → C → B → D after the last one done, so the muscles trained last time get their rest. Legs wait a day
+ * after a long hike/run/squash. Several days in a row is allowed, with a note to keep reps in reserve.
+ */
+function awayPlan(data: Data, d: string, before: Data['workouts'], legs: string | null): TrainingPlan {
+  const last = [...before].sort((a, b) => (a.local_date + a.started_at).localeCompare(b.local_date + b.started_at)).at(-1)
+  let day: DayCode = last ? nextDay(last.day_code) : DAY_ORDER[0]
+  let why = last ? `Optional today. Last session: Day ${last.day_code} (${daysBetween(last.local_date, d)} day${daysBetween(last.local_date, d) === 1 ? '' : 's'} ago), so Day ${day} is next.`
+    : `Optional today. Day ${day} starts the order A → C → B → D.`
+  if (day === 'C' && legs) {
+    day = nextDay('C')
+    why = `Optional today. Day C waits: ${legs}. Day ${day} (${DAYS[day].name}) instead; legs come next time.`
+  }
+  let inARow = 0
+  while (inARow < 7 && data.workouts.some((w) => w.local_date === addDays(d, -(inARow + 1)))) inARow++
+  const note = inARow >= 2 ? `Day ${inARow + 1} in a row: stop every set 2–3 reps before failure today so you recover.` : undefined
+  if (note) why += ` ${note}`
+  return { state: 'go', day, why, skip: [], slot: null }
+}
+
 export function dayPlan(data: Data, d = localDate()): PlanItem[] {
   const logs = onDay(data.logs, d)
   const items: PlanItem[] = []
+  const away = isAway(data, d)
 
   // Stretches are part of every gym session (warm-up and cool-down), so they're not a separate item.
-  const slot = slotOn(data, d)
+  // Egypt trip: no week plan, so no planned swim.
+  const slot = away ? null : slotOn(data, d)
 
   // Swim on its planned day (slow and long). Anything else only shows once it's logged.
   const cardioToday = logs.filter((l) => isCardio(l))
@@ -192,10 +217,10 @@ export function dayPlan(data: Data, d = localDate()): PlanItem[] {
     })
   }
 
-  // Protein: the one food number to track.
+  // Protein: the one food number to track (not during the Egypt trip: eat more, take the creatine, no counting).
   const g = proteinOn(data, d)
   const goal = proteinGoal(data)
-  items.push({
+  if (!away) items.push({
     key: 'protein', icon: 'protein', title: 'Protein', sub: `${g} / ${goal} g today`,
     why: g >= goal ? undefined : 'About 30 g at each of 4 meals.',
     done: g >= goal, action: { kind: 'sheet', sheet: 'protein' },

@@ -6,6 +6,7 @@ import { SLOT_ICON, WEEKDAYS, generateWeekPlan, planFor, slotStatus, slotText, u
 import type { PlanSlot, WeekPlan } from '../lib/types'
 import { Icon } from './Icon'
 import { Label, Sheet } from './ui'
+import { isAway } from '../lib/away'
 
 const CHOICES: [string, PlanSlot][] = [
   ['Gym · Day A', { kind: 'gym', day: 'A' }], ['Gym · Day B', { kind: 'gym', day: 'B' }], ['Gym · Day C', { kind: 'gym', day: 'C' }], ['Gym · Day D', { kind: 'gym', day: 'D' }],
@@ -23,6 +24,15 @@ export function WeekPlanPanel() {
   const cur = planFor(data, ws)
   const nxt = planFor(data, next)
   const make = (start: string) => saveWeekPlan(generateWeekPlan(useStore.getState(), start))
+  // Egypt trip: no week plan. The next week plan is offered from the Thursday before the trip ends.
+  if (isAway(data, today) && (wd < 3 || isAway(data, next))) return null
+  if (isAway(data, today)) return nxt ? <PlanWeek plan={nxt} title={`Back in Canada · from ${fmtDay(next)}`} /> : (
+    <section className="panel deep stack" style={{ gap: 10 }}>
+      <Label>Back in Canada · week of {fmtDay(next)}</Label>
+      <p className="small muted">The normal week comes back: 4 gym days, the Sunday swim and protein.</p>
+      <button className="btn btn-filled btn-caps" onClick={() => make(next)}>Plan that week</button>
+    </section>
+  )
   return (
     <div className="stack" style={{ gap: 12 }}>
       {cur ? <PlanWeek plan={cur} title="This week's plan" /> : wd >= 5 ? null : (

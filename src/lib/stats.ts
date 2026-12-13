@@ -2,6 +2,7 @@ import { EX, GOALS, GROUPS, PROTEIN_G } from '../data/program'
 import type { Data } from './store'
 import type { Group, HabitEntry, Log, Workout, WorkoutSet, FocusBlock } from './types'
 import { cardioCredit } from './activity'
+import { isAway } from './away'
 import { isQuranCheckin, planReadStatus } from './qurandaily'
 import { TZ, addDays, daysBetween, dow, inWeek, localDate, minutesBetween, weekDays, weekStart } from './time'
 
@@ -139,14 +140,17 @@ export function weekStats(data: Data, start: string) {
   const proteinDays = [...proteinByDay.values()].filter((g) => g >= proteinGoal).length
   const proteinAvg = proteinByDay.size ? Math.round([...proteinByDay.values()].reduce((a, b) => a + b, 0) / proteinByDay.size) : 0
   // Ring = training, focus and protein. Quran/French have no targets.
-  const ring = [
+  // Egypt trip: training is optional and protein isn't counted, so the ring is focus only.
+  // A week counts as away if the trip covers it as of today (or its last day, for past weeks).
+  const away = isAway(data, days[6] < localDate() ? days[6] : localDate() < start ? start : localDate())
+  const ring = away ? [Math.min(1, fo.total / 60 / GOALS.focusHours)] : [
     Math.min(1, workouts.length / GOALS.sessions),
     Math.min(1, fo.total / 60 / GOALS.focusHours),
     Math.min(1, proteinDays / GOALS.proteinDays),
   ]
 
   return {
-    start, end: days[6], days,
+    start, end: days[6], days, away,
     workouts, sets, byDayCode, groups, gymGroups, cardioGroups,
     cardio: byType('cardio'),
     stretches: byType('stretch'),
@@ -173,7 +177,9 @@ export function insights(w: WeekStats, prev: WeekStats, extra: { streak?: { now:
   const out: Insight[] = []
   const n = w.workouts.length
   const g = w.groups
-  out.push(n < 4
+  out.push(w.away
+    ? { bad: false, text: `${n} session${n === 1 ? '' : 's'} (optional in Egypt; order A → C → B → D).` }
+    : n < 4
     ? { bad: true, text: `${n} session${n === 1 ? '' : 's'} of 4 (A, C, B, D).` }
     : { bad: false, text: `${n} sessions. Solid week.` })
   out.push(g.arms < 12
@@ -186,7 +192,7 @@ export function insights(w: WeekStats, prev: WeekStats, extra: { streak?: { now:
   out.push(g.core < 14
     ? { bad: true, text: `Core got ${sets(g.core)}. Core is priority #1: aim for 14–24.` }
     : { bad: false, text: `Core got ${sets(g.core)}. On target.` })
-  out.push(w.proteinDays < GOALS.proteinDays
+  if (!w.away) out.push(w.proteinDays < GOALS.proteinDays
     ? { bad: true, text: `Protein hit ${w.proteinGoal} g on ${w.proteinDays}/7 days (average ${w.proteinAvg} g on tracked days). Aim for ${GOALS.proteinDays}+.` }
     : { bad: false, text: `Protein hit ${w.proteinGoal} g on ${w.proteinDays}/7 days.` })
   const longest = (xs: Log[]) => Math.max(0, ...xs.map((l) => Number(l.data.meters) || 0))
@@ -220,7 +226,8 @@ export { fmt1 }
 export function reminders(data: Data, today = localDate()): string[] {
   const out: string[] = []
   const start = weekStart(today)
-  if (daysBetween(start, today) >= 3 && !data.workouts.some((w) => w.day_code === 'C' && inWeek(w.local_date, start))) {
+  // Egypt trip: no weekly Day C rule; the order A → C → B → D keeps legs in.
+  if (!isAway(data, today) && daysBetween(start, today) >= 3 && !data.workouts.some((w) => w.day_code === 'C' && inWeek(w.local_date, start))) {
     out.push('No Day C this week yet')
   }
   const flags = data.logs.filter((l) => l.type === 'flag' && inWeek(l.local_date, start)).length
