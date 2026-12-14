@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore, newId } from '../lib/store'
 import { deleteCompany, markApplied, markMitacsReached, saveCompany, syncCompanies, toggleApplied } from '../lib/actions'
-import { JOB_STATUS, MITACS_STATUS, NO_INDUSTRY, PULLS, blankCompany, byIndustry, deadlinePassed, dueSteps, labelOf, mitacsPossible, officeOf, sortCompanies, toApply } from '../lib/companies'
+import { JOB_STATUS, MITACS_STATUS, NO_INDUSTRY, PULLS, blankCompany, byIndustry, deadlinePassed, labelOf, mitacsPossible, officeOf, sortCompanies, toApply } from '../lib/companies'
 import { freshCompany, loadApmFeed, useApmFeed } from '../lib/apmfeed'
 import { NEED_LABEL, REFERRAL_LABEL, referralNeed, referralOf, type ReferralNeed } from '../data/referrals'
 import { OFFICE_LABEL } from '../data/canadaOffices'
@@ -238,40 +238,5 @@ function CompanyEditor({ initial, isNew, industries, onClose }: { initial: Compa
         <button className="btn btn-filled grow" disabled={!c.name.trim()} onClick={save}>Save</button>
       </div>
     </div>
-  )
-}
-
-/** Today's plan: jobs posted today (apply on day 1) and company steps due today or late. */
-export function TodayCompanies() {
-  const companies = useCompanies()
-  const today = localDate()
-  const fresh = companies.filter((c) => freshCompany(c, today))
-  const list = dueSteps(companies, today).filter((c) => !freshCompany(c, today))
-  if (!list.length && !fresh.length) return null
-  return (
-    <>
-      <div className="label" style={{ margin: '14px 0 4px' }}>Companies · next steps</div>
-      <div className="list">
-        {fresh.length > 0 && (
-          <a className="li" href="#/companies" style={{ gap: 10, textDecoration: 'none', color: 'inherit', alignItems: 'center' }}>
-            <span className="fire" role="img" aria-label="Posted today">🔥</span>
-            <span className="stack grow" style={{ gap: 4, minWidth: 0 }}>
-              <span className="strong">{fresh.length} new PM internship{fresh.length === 1 ? '' : 's'} posted today</span>
-              <span className="small">{fresh.map((c) => c.name).slice(0, 3).join(', ')}{fresh.length > 3 ? '…' : ''} · Apply today: early applications get seen first.</span>
-            </span>
-            <Icon name="chevron" size={16} glow={false} />
-          </a>
-        )}
-        {list.map((c) => (
-          <a key={c.id} className="li" href="#/companies" style={{ gap: 8, textDecoration: 'none', color: 'inherit', alignItems: 'flex-start' }}>
-            <span className="stack grow" style={{ gap: 4, minWidth: 0 }}>
-              <span className="strong" style={{ overflowWrap: 'anywhere' }}>{c.name}</span>
-              <span className="small" style={{ overflowWrap: 'anywhere' }}>{c.next}</span>
-            </span>
-            <span className={`chip sm${c.next_on! < today ? ' warn' : ''}`} style={{ flex: 'none' }}>{dueLabel(c.next_on!)}</span>
-          </a>
-        ))}
-      </div>
-    </>
   )
 }
