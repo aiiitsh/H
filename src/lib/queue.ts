@@ -58,7 +58,38 @@ export const setErrorHandler = (fn: (msg: string) => void) => (onError = fn)
 export function isNetworkError(err: any): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
   const msg = String(err?.message ?? err ?? '')
-  return /fetch|network|load failed|timeout|offline/i.test(msg) || err?.status === 0
+  return /fetch|network|load failed|timeout|offline/i.test(msg) || err?.status === 0 || isLoginError(err)
+}
+
+/** The login expired or isn't refreshed yet: keep the save and retry, don't throw it away. */
+const isLoginError = (err: any) => /^PGRST30[0-3]$/.test(err?.code ?? '') || /\bjwt\b/i.test(String(err?.message ?? ''))
+
+/** The app can open from the saved copy before the login is refreshed. Without a login the database refuses every write. */
+async function needLogin() {
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) throw new Error('offline: login not refreshed yet')
+}
+
+/** "Could not find the 'x' column of 'y'": the database is missing a column this build knows about. */
+const missingColumn = (err: any): string | null =>
+  err?.code === 'PGRST204' ? /'([^']+)' column/.exec(String(err?.message ?? ''))?.[1] ?? null : null
+
+const without = (values: any, col: string) => {
+  const strip = ({ [col]: _drop, ...rest }: Record<string, any>) => rest
+  return Array.isArray(values) ? values.map(strip) : strip(values)
+}
+
+/** Upsert; if the database lacks a column, save the rest of the row rather than losing all of it. */
+async function runUpsert(op: Extract<Op, { kind: 'upsert' }>) {
+  let values: any = op.values
+  for (let i = 0; ; i++) {
+    const res = await supabase.from(op.table).upsert(values, op.onConflict ? { onConflict: op.onConflict } : undefined)
+    const col = missingColumn(res.error)
+    if (!col || i >= 3) return res
+    const dropped = [values].flat().some((v) => v[col])
+    values = without(values, col)
+    if (dropped) onError('Saved, but one detail could not be stored')
+  }
 }
 
 // Settings writes read-merge-write, one at a time, so two of them never merge onto the same old copy.
@@ -73,6 +104,7 @@ async function runSettings(op: Extract<Op, { kind: 'settings' }>): Promise<void>
 }
 
 async function run(op: Op): Promise<void> {
+  await needLogin()
   if (op.kind === 'settings') {
     const p = settingsLock.then(() => runSettings(op))
     settingsLock = p.catch(() => {})
@@ -80,7 +112,7 @@ async function run(op: Op): Promise<void> {
   }
   const q = supabase.from(op.table)
   let res
-  if (op.kind === 'upsert') res = await q.upsert(op.values as any, op.onConflict ? { onConflict: op.onConflict } : undefined)
+  if (op.kind === 'upsert') res = await runUpsert(op)
   else if (op.kind === 'update') res = await q.update(op.values).match(op.match)
   else res = await q.delete().match(op.match)
   if (res.error) throw res.error
