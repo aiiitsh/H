@@ -85,7 +85,7 @@ export interface Settings {
   week_plans?: Record<string, WeekPlan>
   /** To-do list. */
   tasks?: Task[]
-  /** Companies tracker: job applications and Mitacs outreach per company */
+  /** Companies tracker: job applications and next steps per company */
   companies?: Company[]
   /** APM List jobs hidden from the Companies feed */
   apm_hidden?: string[]
@@ -159,7 +159,6 @@ export interface LifePlan {
 }
 
 export type CompanyJobStatus = 'to_apply' | 'applied' | 'interview' | 'offer' | 'no'
-export type MitacsStatus = 'to_contact' | 'linkedin' | 'emailed' | 'replied' | 'meeting' | 'project' | 'no'
 export type Pull = 'pulled' | 'neutral' | 'pushed'
 
 export interface Company {
@@ -172,8 +171,8 @@ export interface Company {
   pull_note?: string | null
   /** job application track (null = not applying there) */
   job?: { role?: string | null; link?: string | null; deadline?: string | null; referral?: boolean; status: CompanyJobStatus } | null
-  /** Mitacs outreach track (null = not reaching out) */
-  mitacs?: { contact?: string | null; status: MitacsStatus; last_contact?: string | null } | null
+  /** date a LinkedIn connection was last sent to people there */
+  linkedin_on?: string | null
   /** next step and its date (shows in Today's plan when due) */
   next?: string | null
   next_on?: string | null
@@ -185,8 +184,6 @@ export interface Company {
   mba?: boolean
   /** his own call on the referral tag (else it comes from the research) */
   referral_need?: 'needs' | 'no' | 'unsure' | null
-  /** his own call on whether it has a Canadian office (Mitacs needs one); else from the list */
-  canada_office?: 'yes' | 'no' | 'unsure' | null
   created_at: string
 }
 

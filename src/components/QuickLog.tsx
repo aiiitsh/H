@@ -173,11 +173,10 @@ function CarConnectSheet() {
       <div className="small muted stack" style={{ gap: 4 }}>
         <span><b>Directors &amp; managers:</b> be friendly, ask if they have a need for a project.</span>
         <span><b>Product managers:</b> only ask who you should contact.</span>
-        <span>Never mention Mitacs.</span>
       </div>
       <div className="list">
         {cars.map((c) => {
-          const sent = c.mitacs?.status && c.mitacs.status !== 'to_contact' && c.mitacs.last_contact === today
+          const sent = c.linkedin_on === today
           return (
             <div key={c.id} className="li" style={{ gap: 8, alignItems: 'center' }}>
               <span className="stack grow" style={{ gap: 3, minWidth: 0 }}>

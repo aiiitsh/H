@@ -7,7 +7,7 @@ export const REFERRAL_LABEL: Record<ReferralPolicy, string> = {
   yes: 'Takes referrals',
   personal: 'Referral only if they know you',
   unclear: 'Referrals unclear',
-  no: 'No referrals · try Mitacs',
+  no: 'No referrals',
 }
 
 export const REFERRALS: Record<string, { policy: ReferralPolicy; why: string }> = {

@@ -12,7 +12,7 @@ import { isAway } from './away'
 import { cleanTag, tagLabel } from './focustags'
 import { amountLabel, isQuranCheckin, type QuranAmount } from './qurandaily'
 import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
-import { isDeadEnd } from './companies'
+import {  } from './companies'
 import { splitPriority } from './tasks'
 import { applySession } from './mentalmath'
 import type { ActiveSession, AppState, DayCode, Feel, FocusBlock, FocusTag, HabitEntry, LifePlan, LifeStep, Log, LogType, MathSession, PlanSlot, Priority, QuranEvent, Company, StepState, Target, Task, WeekPlan, Workout, WorkoutSet } from './types'
@@ -682,19 +682,18 @@ export function saveCompany(c: Company) {
   toast(exists ? `${c.name} saved` : `${c.name} added`)
 }
 
-/** One tap: applied (and, with mitacs, reached out for Mitacs too). Clears an "Apply" next step. */
-export function markApplied(id: string, mitacs = false) {
+/** One tap: applied. Clears an "Apply" next step. */
+export function markApplied(id: string) {
   const prev = companiesNow()
   const c = prev.find((x) => x.id === id)
   if (!c) return
   const next: Company = {
     ...c,
     job: { ...(c.job ?? {}), status: 'applied' },
-    ...(mitacs ? { mitacs: { contact: c.mitacs?.contact ?? null, status: 'emailed' as const, last_contact: localDate() } } : {}),
     ...(c.next === 'Apply' ? { next: null, next_on: null } : {}),
   }
   patchSettings({ companies: prev.map((x) => (x.id === id ? next : x)) })
-  toast(mitacs ? `${c.name}: applied + Mitacs` : `${c.name}: applied`, () => patchSettings({ companies: prev }))
+  toast(`${c.name}: applied`, () => patchSettings({ companies: prev }))
 }
 
 /** The applied checkbox: untick puts it back to "to apply". */
@@ -707,10 +706,7 @@ export function toggleApplied(id: string) {
   toast(`${c.name}: not applied`, () => patchSettings({ companies: prev }))
 }
 
-/**
- * Keeps the tracker current in one save: new APM List jobs go straight in, and companies with nothing left to do
- * (no Canadian office for Mitacs, and no open internship) are removed and kept from coming back.
- */
+/** New APM List jobs go straight into the tracker. Nothing is removed on its own. */
 export function syncCompanies(jobs: ApmJob[]) {
   const app = get().appState
   if (!app) return
@@ -718,12 +714,7 @@ export function syncCompanies(jobs: ApmJob[]) {
   const now = new Date().toISOString()
   const hidden = app.settings.apm_hidden ?? []
   const added = jobsToAdd(jobs, companiesNow(), hidden).map((j) => companyFromJob(j, newId(), now, today))
-  const all = [...companiesNow(), ...added]
-  const dead = all.filter((c) => isDeadEnd(c, today))
-  if (!added.length && !dead.length) return
-  const keep = all.filter((c) => !isDeadEnd(c, today))
-  const gone = dead.map((c) => c.apm_id).filter((id): id is string => !!id)
-  patchSettings({ companies: keep, ...(gone.length ? { apm_hidden: [...hidden, ...gone].slice(-500) } : {}) })
+  if (added.length) patchSettings({ companies: [...companiesNow(), ...added] })
 }
 
 /** Monday LinkedIn round for car companies: done for today. */
@@ -732,22 +723,13 @@ export function markCarConnect(d = localDate()) {
   if (!days.includes(d)) patchSettings({ car_connect_days: [...days, d].slice(-60) })
 }
 
-/** LinkedIn connections sent to people at this company (Mitacs status). */
+/** LinkedIn connections sent to people at this company. */
 export function markLinkedinSent(id: string) {
   const prev = companiesNow()
   const c = prev.find((x) => x.id === id)
   if (!c) return
-  patchSettings({ companies: prev.map((x) => (x.id === id ? { ...x, mitacs: { contact: x.mitacs?.contact ?? null, status: 'linkedin', last_contact: localDate() } } : x)) })
+  patchSettings({ companies: prev.map((x) => (x.id === id ? { ...x, linkedin_on: localDate() } : x)) })
   toast(`${c.name}: LinkedIn sent`, () => patchSettings({ companies: prev }))
-}
-
-/** Reached out about Mitacs (for a posting whose deadline passed). */
-export function markMitacsReached(id: string) {
-  const prev = companiesNow()
-  const c = prev.find((x) => x.id === id)
-  if (!c) return
-  patchSettings({ companies: prev.map((x) => (x.id === id ? { ...x, mitacs: { contact: x.mitacs?.contact ?? null, status: 'emailed', last_contact: localDate() } } : x)) })
-  toast(`${c.name}: reached out for Mitacs`, () => patchSettings({ companies: prev }))
 }
 
 /** Deleting a company that came from APM List also keeps it from being added again. */

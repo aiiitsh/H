@@ -65,7 +65,7 @@ export function companyFromJob(j: ApmJob, id: string, now: string, today: string
   const fresh = isFresh(j, today)
   return {
     id, name: j.company, industry: null, city: j.locations[0]?.split(',')[0]?.trim() || null, pull: null, pull_note: null,
-    job: { role: j.title, link: j.url, deadline: j.closes, referral: false, status: 'to_apply' }, mitacs: null,
+    job: { role: j.title, link: j.url, deadline: j.closes, referral: false, status: 'to_apply' },
     next: fresh ? 'Apply' : null, next_on: fresh ? today : null, priority: fresh ? 1 : null, notes: null,
     apm_id: j.id, posted: postedOn(j), mba: !!j.mba, created_at: now,
   }

@@ -6,8 +6,7 @@ import { buildMonthText, buildText, targetLines } from './export'
 import { nextCard, today as dailyToday } from './songdaily'
 import { byCategory, byWhat, cleanTag } from './focustags'
 import { afterEach, describe, expect, it } from 'vitest'
-import { byIndustry, dueSteps, isDeadEnd, sortCompanies } from './companies'
-import { canadaOfficeOf } from '../data/canadaOffices'
+import { byIndustry, dueSteps, sortCompanies } from './companies'
 import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
 import { bundleOf, shouldReload } from './update'
 import { goalRun, milestoneOf, pendingMilestone, weeksAndDays } from './streakgoal'
@@ -631,8 +630,8 @@ describe('companies tracker', () => {
   it('apply-to-first order: closest deadline, then no deadline, then passed, then done', () => {
     const today = '2026-11-16'
     const cs = [co('done', { job: { status: 'applied', deadline: '2026-11-17' } }), co('nodl', { job: { status: 'to_apply' } }), co('passed', { job: { status: 'to_apply', deadline: '2026-11-01' } }),
-      co('later', { job: { status: 'to_apply', deadline: '2026-12-01' } }), co('soon', { job: { status: 'to_apply', deadline: '2026-11-20' } }), co('mitacs', { mitacs: { status: 'to_contact' } })]
-    expect(sortCompanies(cs, today).map((c) => c.id)).toEqual(['soon', 'later', 'nodl', 'passed', 'done', 'mitacs'])
+      co('later', { job: { status: 'to_apply', deadline: '2026-12-01' } }), co('soon', { job: { status: 'to_apply', deadline: '2026-11-20' } }), co('watch')]
+    expect(sortCompanies(cs, today).map((c) => c.id)).toEqual(['soon', 'later', 'nodl', 'passed', 'done', 'watch'])
   })
   it('groups industries by how they felt, strongest pull first', () => {
     const cs = [co('t', { industry: 'Automotive', pull: 'pulled' }), co('m', { industry: 'automotive', pull: 'pulled' }), co('b', { industry: 'Banking', pull: 'pushed' }), co('x')]
@@ -663,22 +662,7 @@ describe('companies: closed postings go last', () => {
   })
 })
 
-describe('companies: Canadian office and dead ends', () => {
-  const today = '2026-11-16'
-  const co = (name: string, extra: Partial<Company> = {}): Company => ({ id: name, name, created_at: '', ...extra })
-  it('knows which companies have a Canadian office', () => {
-    expect(['Microsoft', 'Procter & Gamble', 'Jane Street', 'Appian'].map(canadaOfficeOf)).toEqual(['yes', 'yes', 'no', 'unsure'])
-  })
-  it('removes only companies with no Canadian office and no open internship, never applied ones', () => {
-    expect(isDeadEnd(co('Jane Street', { job: { status: 'to_apply', deadline: '2026-11-15' } }), today)).toBe(true)
-    expect(isDeadEnd(co('Jane Street', { job: { status: 'to_apply', deadline: '2026-12-01' } }), today)).toBe(false)
-    expect(isDeadEnd(co('Roblox', { job: { status: 'applied', deadline: '2026-10-30' } }), today)).toBe(false)
-    expect(isDeadEnd(co('Roblox'), today)).toBe(true)
-    expect(isDeadEnd(co('Appian', { job: { status: 'to_apply', deadline: '2026-10-01' } }), today)).toBe(false)
-    expect(isDeadEnd(co('Microsoft', { job: { status: 'to_apply', deadline: '2026-10-01' } }), today)).toBe(false)
-    expect(isDeadEnd(co('Appian', { canada_office: 'no', job: { status: 'no' } }), today)).toBe(true)
-  })
-})
+
 
 describe('Monday car-company LinkedIn round', () => {
   const base = (days?: string[]): Data => ({ appState: { settings: { car_connect_days: days, companies: [{ id: 'p', name: 'Porsche', industry: 'Racing & exotic cars', created_at: '' }, { id: 'g', name: 'GM', industry: 'Automotive', created_at: '' }, { id: 'a', name: 'Adobe', created_at: '' }] } } as any, targets: {}, quran: [], logs: [], focus: [], workouts: [], sets: [], habits: [], reviews: [] })

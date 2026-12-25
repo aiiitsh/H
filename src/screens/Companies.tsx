@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useStore, newId } from '../lib/store'
-import { deleteCompany, markApplied, markMitacsReached, saveCompany, syncCompanies, toggleApplied } from '../lib/actions'
-import { JOB_STATUS, MITACS_STATUS, NO_INDUSTRY, PULLS, blankCompany, byIndustry, deadlinePassed, labelOf, mitacsPossible, officeOf, sortCompanies, toApply } from '../lib/companies'
+import { deleteCompany, saveCompany, syncCompanies, toggleApplied } from '../lib/actions'
+import { JOB_STATUS, NO_INDUSTRY, PULLS, blankCompany, byIndustry, deadlinePassed, labelOf, sortCompanies, toApply } from '../lib/companies'
 import { freshCompany, loadApmFeed, useApmFeed } from '../lib/apmfeed'
 import { NEED_LABEL, REFERRAL_LABEL, referralNeed, referralOf, type ReferralNeed } from '../data/referrals'
-import { OFFICE_LABEL } from '../data/canadaOffices'
 import { dueLabel } from '../lib/tasks'
 import { addDays, localDate } from '../lib/time'
 import type { Company } from '../lib/types'
@@ -13,20 +12,19 @@ import { Icon } from '../components/Icon'
 
 const useCompanies = () => useStore((s) => s.appState?.settings?.companies) ?? []
 
-/** One place for every company: the job application and the Mitacs outreach side by side. */
+/** One place for every company: the job application and the next step. */
 export function Companies() {
   const companies = useCompanies()
   const [edit, setEdit] = useState<{ c: Company; isNew: boolean } | null>(null)
   const list = sortCompanies(companies)
   const applied = companies.filter((c) => c.job && c.job.status !== 'to_apply').length
-  const reached = companies.filter((c) => c.mitacs && c.mitacs.status !== 'to_contact').length
 
   return (
     <div className="page">
       <div className="hero-light" />
       <header className="page-head">
         <h1 className="hero-word" style={{ fontSize: 34 }}>COMPANIES</h1>
-        <Label>{companies.length} companies · {applied} applied · {reached} reached for Mitacs</Label>
+        <Label>{companies.length} companies · {applied} applied</Label>
       </header>
 
       <button className="btn btn-filled btn-block btn-caps" onClick={() => setEdit({ c: blankCompany(newId(), new Date().toISOString()), isNew: true })}>
@@ -47,12 +45,6 @@ export function Companies() {
 }
 
 const needOf = (c: Company): ReferralNeed => c.referral_need ?? referralNeed(c.name)
-
-/** Canadian office: Mitacs needs one. */
-function OfficeTag({ c }: { c: Company }) {
-  const o = officeOf(c)
-  return <span className={`chip sm${o === 'yes' ? ' on' : o === 'unsure' ? ' dashed' : ''}`}>{labelOf(OFFICE_LABEL, o)}</span>
-}
 
 /** Every company's referral tag: needs one, doesn't, or not sure. */
 function ReferralTag({ c }: { c: Company }) {
@@ -80,7 +72,7 @@ function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
   const today = localDate()
   const late = !!c.next_on && c.next_on <= today
   return (
-    <div className="li" style={{ alignItems: 'flex-start', gap: 8, opacity: c.job && !toApply(c) && !c.mitacs ? 0.6 : 1 }}>
+    <div className="li" style={{ alignItems: 'flex-start', gap: 8, opacity: c.job && !toApply(c) ? 0.6 : 1 }}>
     {c.job && !deadlinePassed(c, today) ? (
       <button className="btn btn-ghost btn-sq" style={{ minHeight: 40, width: 40, flex: 'none' }} onClick={() => toggleApplied(c.id)}
         aria-label={toApply(c) ? `Mark ${c.name} applied` : `Mark ${c.name} not applied`} aria-pressed={!toApply(c)}>
@@ -100,11 +92,9 @@ function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
         )}
         <span className="row wrap" style={{ gap: 6 }}>
           {c.job && <span className="chip sm">Job · {labelOf(JOB_STATUS, c.job.status)}{c.job.referral ? ' · referral' : ''}</span>}
-          {c.mitacs && <span className="chip sm">Mitacs · {labelOf(MITACS_STATUS, c.mitacs.status)}</span>}
           {c.job?.deadline && c.job.status === 'to_apply' && (deadlinePassed(c, today) ? <span className="chip sm dashed">Deadline passed</span> : <span className={`chip sm${c.job.deadline === today ? ' warn' : ''}`}>{dueLabel(c.job.deadline)}</span>)}
           {c.mba && <span className="chip sm dashed">MBA</span>}
           <ReferralTag c={c} />
-          <OfficeTag c={c} />
         </span>
         {c.next && (
           <span className="small" style={{ overflowWrap: 'anywhere' }}>
@@ -114,13 +104,6 @@ function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
       </span>
       <Icon name="chevron" size={16} glow={false} />
     </button>
-    {toApply(c) && mitacsPossible(c) && !(c.mitacs && c.mitacs.status !== 'to_contact') && (
-      <div className="row wrap" style={{ gap: 8 }}>
-        {deadlinePassed(c, today)
-          ? <button className="chip" onClick={() => markMitacsReached(c.id)}>✓ Reached out for Mitacs</button>
-          : <button className="chip" onClick={() => markApplied(c.id, true)}>✓ Applied + Mitacs</button>}
-      </div>
-    )}
     </div>
     </div>
   )
@@ -144,7 +127,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="stack" style={{ gap: 6 }}><span className="label">{label}</span>{children}</label>
 }
 
-const NEXT_STEPS: [string, string][] = [['Apply', 'Apply'], ['Send LinkedIn connections', 'Send LinkedIn connections'], ['Ask for a referral', 'Ask for a referral'], ['Email about Mitacs', 'Email about Mitacs'], ['Follow up', 'Follow up']]
+const NEXT_STEPS: [string, string][] = [['Apply', 'Apply'], ['Send LinkedIn connections', 'Send LinkedIn connections'], ['Ask for a referral', 'Ask for a referral'], ['Follow up', 'Follow up']]
 const WHEN: [number, string][] = [[0, 'Today'], [1, 'Tomorrow'], [3, 'In 3 days'], [7, 'Next week']]
 
 /** Quick by default: name and a few taps. Everything else sits under "More details". */
@@ -154,9 +137,7 @@ function CompanyEditor({ initial, isNew, industries, onClose }: { initial: Compa
   const today = localDate()
   const set = (p: Partial<Company>) => setC((x) => ({ ...x, ...p }))
   const job = c.job ?? null
-  const mitacs = c.mitacs ?? null
   const setJob = (p: Partial<NonNullable<Company['job']>>) => set({ job: { status: 'to_apply', ...job, ...p } })
-  const setMitacs = (p: Partial<NonNullable<Company['mitacs']>>) => set({ mitacs: { status: 'to_contact', ...mitacs, ...p } })
   const text = (v: string) => (v.trim() ? v : null)
   const ref = c.name.trim() ? referralOf(c.name) : null
   const save = () => {
@@ -172,16 +153,11 @@ function CompanyEditor({ initial, isNew, industries, onClose }: { initial: Compa
 
       <div className="row wrap" style={{ gap: 8 }}>
         <button type="button" className={`chip${job ? ' on' : ''}`} onClick={() => set({ job: job ? null : { status: 'to_apply', role: null, link: null, deadline: null, referral: false } })}>Job</button>
-        <button type="button" className={`chip${mitacs ? ' on' : ''}`} onClick={() => set({ mitacs: mitacs ? null : { status: 'to_contact', contact: null, last_contact: null } })}>Mitacs</button>
       </div>
       {job && <><Label>Job</Label><Chips list={JOB_STATUS} value={job.status} onChange={(s) => s && setJob({ status: s })} /></>}
-      {mitacs && <><Label>Mitacs</Label><Chips list={MITACS_STATUS} value={mitacs.status} onChange={(s) => s && setMitacs({ status: s })} /></>}
 
       <Label>How it feels</Label>
       <Chips list={PULLS} value={c.pull} onChange={(pull) => set({ pull })} />
-
-      <Label>Office in Canada (for Mitacs)</Label>
-      <Chips list={OFFICE_LABEL} value={officeOf(c)} onChange={(o) => set({ canada_office: o ?? null })} />
 
       <Label>Referral</Label>
       <Chips list={NEED_LABEL} value={needOf(c)} onChange={(n) => set({ referral_need: n ?? null })} />
@@ -219,12 +195,6 @@ function CompanyEditor({ initial, isNew, industries, onClose }: { initial: Compa
               </Field>
               <Field label="Deadline"><input className="field" type="date" value={job.deadline ?? ''} onChange={(e) => setJob({ deadline: e.target.value || null })} /></Field>
               <Switch on={!!job.referral} onChange={(referral) => setJob({ referral })} label="Referral" />
-            </>
-          )}
-          {mitacs && (
-            <>
-              <Field label="Mitacs contact"><input className="field" value={mitacs.contact ?? ''} placeholder="Name, role or email" onChange={(e) => setMitacs({ contact: text(e.target.value) })} /></Field>
-              <Field label="Last contact"><input className="field" type="date" value={mitacs.last_contact ?? ''} onChange={(e) => setMitacs({ last_contact: e.target.value || null })} /></Field>
             </>
           )}
           <Field label="Next step (your own words)"><input className="field" value={c.next ?? ''} placeholder="e.g. Send the email" onChange={(e) => set({ next: text(e.target.value) })} /></Field>
