@@ -12,6 +12,7 @@ import { doneBetween, dueLabel, isOpen, sortTasks } from './tasks'
 import { byCategory, byWhat, tagOf } from './focustags'
 import { lifeText } from './life'
 import { STAGES, sessionLine, sessionsBetween } from './mentalmath'
+import { DAILY3, hoursDone, minutesOn } from './daily3'
 import { JOB_STATUS, PULLS, byIndustry, labelOf, sortCompanies } from './companies'
 import { amountSummary, quranStreak } from './qurandaily'
 import { kgText } from './format'
@@ -178,6 +179,13 @@ export function buildText(data: Data, start: string): string {
   h('Quran daily check-in')
   L.push(`Done on ${w.quranCheckinDays}/7 days${w.quranCheckins.length ? `: ${amountSummary(w.quranCheckins)}` : ''}. Streak now: ${quranStreak(data.logs)} days.`)
   L.push(`Sunday "Read my full plan": ${w.planRead}.`)
+
+  h('Daily 3 (one solid hour each: job applications, French, Farq)')
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(w.start, i)
+    L.push(`${fmtDay(day)}: ${DAILY3.map((d) => `${d.title} ${Math.round(minutesOn(data, day, d.cat))}m`).join(' · ')}`)
+  }
+  L.push(`Hours completed this week: ${Array.from({ length: 7 }, (_, i) => hoursDone(data, addDays(w.start, i))).reduce((a, b) => a + b, 0)}/21.`)
 
   h('Mental math (daily timed drill)')
   const md = data.appState?.settings?.math_drill

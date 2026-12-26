@@ -113,6 +113,8 @@ export interface Settings {
   kg_targets_v1?: boolean
   /** Daily mental math drill: current stage, passes on it, and past sessions. */
   math_drill?: MathDrill
+  /** App day the Itqan card was last closed (it shows once, first thing, each day). */
+  itqan_day?: string
   /** Time zone the app day follows ('Africa/Cairo' or 'America/Toronto'). Default Cairo. */
   tz?: string
   /** Hour the day starts at (4–7). Default 6. */

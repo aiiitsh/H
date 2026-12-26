@@ -3,7 +3,7 @@
 import type { FocusBlock, FocusTag, Settings } from './types'
 import { minutesBetween } from './time'
 
-export const DEFAULT_CATEGORIES = ['Afflo', 'Study', 'Planning', 'Farq']
+export const DEFAULT_CATEGORIES = ['Jobs', 'French', 'Farq', 'Afflo', 'Study', 'Planning']
 export const NO_CATEGORY = 'No category'
 
 export const categoriesOf = (s?: Settings | null) => s?.focus_categories ?? DEFAULT_CATEGORIES

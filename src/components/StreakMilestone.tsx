@@ -2,6 +2,7 @@ import { patchSettings } from '../lib/actions'
 import { useStore } from '../lib/store'
 import { GOAL_DAYS, goalRun, pendingMilestone, weeksAndDays } from '../lib/streakgoal'
 import { Label, Sheet } from './ui'
+import { useItqanPending } from './ItqanQuote'
 
 /** The week just passed that hasn't been celebrated yet (day 7, 14, 21, 28, 30), or null. */
 export function usePendingMilestone() {
@@ -15,7 +16,8 @@ export function usePendingMilestone() {
 export function StreakMilestone() {
   const busy = useStore((s) => !!s.appState?.active_session)
   const { run, milestone } = usePendingMilestone()
-  if (!milestone || busy) return null
+  const itqan = useItqanPending()
+  if (!milestone || busy || itqan) return null
   const done = milestone >= GOAL_DAYS
   const seen = () => patchSettings({ streak_milestone: { start: run.start, m: milestone } })
   return (

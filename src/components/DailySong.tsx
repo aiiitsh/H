@@ -9,6 +9,7 @@ import { CardLesson } from './SongCards'
 import { RevisionCard, WordsCard } from './DailyReview'
 import { usePendingMilestone } from './StreakMilestone'
 import { MathDrill } from './MathDrill'
+import { useItqanPending } from './ItqanQuote'
 import { doneOn } from '../lib/mentalmath'
 import { Sheet } from './ui'
 
@@ -36,6 +37,7 @@ export function DailySong() {
   const savedWords = useStore((s) => s.appState?.settings?.vocab_daily)
   const busy = useStore((s) => !!s.appState?.active_session)
   const { milestone } = usePendingMilestone()
+  const itqan = useItqanPending()
   const [step, setStep] = useState<Step | null>(null)
   const t = today(saved)
   const entry = t && findCard(t.key)
@@ -62,7 +64,7 @@ export function DailySong() {
   }, [])
 
   // A streak congratulations comes first; this opens right after it's closed.
-  if (busy || milestone || !step) return null
+  if (busy || milestone || itqan || !step) return null
   const next = (from: Step) => {
     const order: Step[] = ['song', 'words', 'quran', 'math']
     const rest = pending().filter((s) => order.indexOf(s) > order.indexOf(from))

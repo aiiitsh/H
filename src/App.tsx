@@ -5,7 +5,7 @@ import { demoMode, demoData } from './lib/demo'
 import { load, seedIfNeeded, set, useStore, get } from './lib/store'
 import { setErrorHandler, startQueue } from './lib/queue'
 import { toast } from './lib/toast'
-import { autoCloseStaleSession, backfillStudyOct24, redateProteinOct28, roundTargetsToKg, tagPriorities, focusBreak, focusResume, saveWeekPlan, startFocus } from './lib/actions'
+import { autoCloseStaleSession, backfillStudyOct24, redateProteinOct28, roundTargetsToKg, ensureDaily3Categories, tagPriorities, focusBreak, focusResume, saveWeekPlan, startFocus } from './lib/actions'
 import { generateWeekPlan, planFor } from './lib/weekplan'
 import { localDate, weekStart } from './lib/time'
 import { isAway } from './lib/away'
@@ -14,6 +14,8 @@ import { GlowDefs, Toasts } from './components/ui'
 import { Icon } from './components/Icon'
 import { DailySong } from './components/DailySong'
 import { StreakMilestone } from './components/StreakMilestone'
+import { ItqanQuote } from './components/ItqanQuote'
+import { Daily3Alarm } from './components/Daily3'
 import { PomodoroTicker } from './components/Pomodoro'
 import { QuickSheets, useSheet } from './components/QuickLog'
 import { Login } from './screens/Login'
@@ -144,7 +146,7 @@ function Shell() {
   const finished = useFinish((f) => !!f.summary)
   useShortcuts()
   useEffect(() => useSheet.setState({ open: null }), [route])
-  useEffect(() => { if (loaded && hasApp) { backfillStudyOct24(); redateProteinOct28(); tagPriorities(); roundTargetsToKg() } }, [loaded, hasApp])
+  useEffect(() => { if (loaded && hasApp) { backfillStudyOct24(); redateProteinOct28(); tagPriorities(); roundTargetsToKg(); ensureDaily3Categories() } }, [loaded, hasApp])
 
   let screen
   if (!loaded || !hasApp) {
@@ -171,9 +173,11 @@ function Shell() {
       </nav>
       {loaded && (active || finished) && <SessionRunner />}
       <QuickSheets />
+      {loaded && hasApp && <ItqanQuote />}
       {loaded && hasApp && <StreakMilestone />}
       {loaded && hasApp && <DailySong />}
       <PomodoroTicker />
+      {loaded && hasApp && <Daily3Alarm />}
       {loaded && hasApp && <FeedSync />}
       <Toasts />
     </div>

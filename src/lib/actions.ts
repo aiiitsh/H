@@ -15,6 +15,7 @@ import { companyFromJob, jobsToAdd, type ApmJob } from './apmfeed'
 import {  } from './companies'
 import { splitPriority } from './tasks'
 import { applySession } from './mentalmath'
+import { DAILY3_CATS } from './daily3'
 import type { ActiveSession, AppState, DayCode, Feel, FocusBlock, FocusTag, HabitEntry, LifePlan, LifeStep, Log, LogType, MathSession, PlanSlot, Priority, QuranEvent, Company, StepState, Target, Task, WeekPlan, Workout, WorkoutSet } from './types'
 
 // ---------- generic logs ----------
@@ -233,6 +234,15 @@ export function deleteBlock(id: string) {
 export function setFocusStart(started_at: string) {
   const f = get().appState?.focus
   if (f && new Date(started_at).getTime() <= Date.now()) patchApp({ focus: { ...f, started_at } })
+}
+
+/** Adds Jobs, French and Farq to the focus categories if his saved list lacks them (the Daily 3 logs under them). */
+export function ensureDaily3Categories() {
+  const app = get().appState
+  const list = app?.settings?.focus_categories
+  if (!app || !list) return
+  const missing = DAILY3_CATS.filter((c) => !list.includes(c))
+  if (missing.length) patchSettings({ focus_categories: [...missing, ...list] })
 }
 
 export function setCategories(list: string[]) {

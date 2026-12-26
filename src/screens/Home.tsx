@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { weekStats, reminders } from '../lib/stats'
 import { fmtDay, fmtDur, fmtStopwatch, hhmm, localDate, minutesBetween, weekStart } from '../lib/time'
@@ -15,11 +15,35 @@ import { WeekPlanPanel } from '../components/WeekPlan'
 import { TodayTasks, useTodayTaskCount } from '../components/Tasks'
 import { SLOT_ICON, SLOT_LABEL } from '../lib/weekplan'
 import { countdownText, daysToNext, nextStep } from '../lib/life'
+import { Daily3 } from '../components/Daily3'
+import { isDaily3Cat } from '../lib/daily3'
+
+const MORE_KEY = 'h-home-more'
+
+/** Everything beyond the three daily hours stays one tap away, closed by default. */
+function useMore(): [boolean, () => void] {
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(MORE_KEY) === '1' } catch { return false }
+  })
+  return [open, () => setOpen((o) => {
+    try { localStorage.setItem(MORE_KEY, o ? '0' : '1') } catch { /* storage blocked */ }
+    return !o
+  })]
+}
+
+/** A focus block that isn't one of the three hours (study, planning...) still shows its timer. */
+function OtherFocus() {
+  const cat = useStore((s) => s.appState?.focus?.cat)
+  const running = useStore((s) => !!s.appState?.focus)
+  if (!running || isDaily3Cat(cat)) return null
+  return <FocusBanner />
+}
 
 export function Home() {
   const now = useNow(1000)
   const pending = useStore((s) => s.pending)
   const today = localDate(now)
+  const [more, toggleMore] = useMore()
   return (
     <div className="page">
       <div className="hero-light" />
@@ -37,23 +61,32 @@ export function Home() {
 
       <InstallHint />
 
-      <div className="cols">
-        <div className="col">
-          <TrainCard />
-          <FocusBanner />
-          <WeekPanel />
-        </div>
-        <div className="col">
-          <TodayPlan />
-          <Tomorrow />
-          <WeekPlanPanel />
-        </div>
-        <div className="col">
-          <LifeCard />
-          <Reminders />
-          <TodayList />
-        </div>
+      <div className="stack" style={{ gap: 16, maxWidth: 640, width: '100%', marginInline: 'auto' }}>
+        <Daily3 />
+        <OtherFocus />
+        <button className="btn btn-ghost btn-block" onClick={toggleMore} aria-expanded={more}>
+          {more ? 'Hide everything else' : 'Everything else (gym, plan, life…)'}
+        </button>
       </div>
+
+      {more && (
+        <div className="cols" style={{ marginTop: 16 }}>
+          <div className="col">
+            <TrainCard />
+            <WeekPanel />
+          </div>
+          <div className="col">
+            <TodayPlan />
+            <Tomorrow />
+            <WeekPlanPanel />
+          </div>
+          <div className="col">
+            <LifeCard />
+            <Reminders />
+            <TodayList />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
